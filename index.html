@@ -855,7 +855,8 @@ function showTour(){
 const RI={ix:0,iy:0,aim:null,kd:false,actN:0,actD:0,swN:0,swD:0};
 const NET={role:null,peer:null,conn:null,code:'',status:'idle',msg:'',oppTeam:null,hostTeam:null,my:null};
 let OLmode=false,snapBuf=[],gIn=0,hostSnapT=0,gAct=0,gSw=0;
-const INTERP=90,NETPFX='fdg27-',CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let netInputSeq=0,lastInputSeq=-1,netSnapSeq=0,lastSnapSeq=-1;
+const INTERP=65,INPUT_RATE=1/60,SNAP_RATE=1/30,NETPFX='fdg27-',CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const netOK=()=>typeof Peer!=='undefined';
 function isH(p){return p===ctrl||p===ctrlR}
 function mine(){return mineSide==='b'?ctrl:ctrlR}
@@ -930,7 +931,7 @@ function netJoin(raw){
   const peer=new Peer();NET.peer=peer;
   peer.on('open',()=>{
     if(NET.peer!==peer)return;
-    const c=peer.connect(NETPFX+code,{reliable:true});
+    const c=peer.connect(NETPFX+code,{reliable:false});
     attach(c);
     setTimeout(()=>{if(NET.peer===peer&&NET.status==='wait'){NET.status='err';NET.msg='Não consegui entrar nessa sala. Confira o código.';try{c.close()}catch(e){}renderOnline()}},10000);
   });
@@ -958,7 +959,8 @@ function onNetData(m){
   if(!m||typeof m!=='object')return;
   if(NET.role==='host'){
     if(m.t==='team'&&validTeam(m.i)){NET.oppTeam=m.i;renderOnline();refreshPreview()}
-    else if(m.t==='i'){
+    else if(m.t==='i'&&(Number.isInteger(m.q)?m.q>lastInputSeq:true)){
+      if(Number.isInteger(m.q))lastInputSeq=m.q;
       RI.ix=num(m.ix,-1,1);RI.iy=num(m.iy,-1,1);
       RI.aim=(Array.isArray(m.a)&&isFinite(m.a[0])&&isFinite(m.a[1]))?{x:num(m.a[0],0,W),y:num(m.a[1],0,H)}:null;
       RI.kd=!!m.kd;RI.actN=m.an|0;RI.swN=m.sn|0;
@@ -966,7 +968,11 @@ function onNetData(m){
   }else if(NET.role==='guest'){
     if(m.t==='host'&&validTeam(m.i)){NET.hostTeam=m.i;renderOnline();refreshPreview()}
     else if(m.t==='start'&&validTeam(m.b)&&validTeam(m.r))startOnline(m);
-    else if(m.t==='s'&&Array.isArray(m.p)&&m.p.length===22){snapBuf.push({at:performance.now(),s:m});if(snapBuf.length>40)snapBuf.shift()}
+    else if(m.t==='s'&&Array.isArray(m.p)&&m.p.length===22&&(Number.isInteger(m.q)?m.q>lastSnapSeq:true)){
+      if(Number.isInteger(m.q))lastSnapSeq=m.q;
+      snapBuf.push({at:performance.now(),s:m});
+      if(snapBuf.length>12)snapBuf.splice(0,snapBuf.length-12);
+    }
     else if(m.t==='e'&&Array.isArray(m.sc)&&state==='play'){
       score=[m.sc[0]|0,m.sc[1]|0];sb.textContent=score[0];sr.textContent=score[1];state='end';flash='';
       endScreen(score[1]>score[0]?'Vitória!':score[1]<score[0]?'Derrota':'Empate');
@@ -982,6 +988,7 @@ function startOnline(cfg){
   computeKits();KIT.str=1;
   score=[0,0];timeLeft=curDur;sb.textContent=0;sr.textContent=0;
   RI.ix=RI.iy=0;RI.aim=null;RI.kd=false;RI.actN=RI.actD=RI.swN=RI.swD=0;gAct=gSw=0;gIn=hostSnapT=0;snapBuf.length=0;
+  netInputSeq=netSnapSeq=0;lastInputSeq=lastSnapSeq=-1;
   reset();state='play';msg.style.display='none';last=performance.now();acc=0;
 }
 function hostStart(){
@@ -994,18 +1001,21 @@ function hostStart(){
 const r1=v=>Math.round(v*10)/10;
 function mkSnap(){
   const pl=[...blue,...red].map(p=>[r1(p.x),r1(p.y),Math.round(p.fa*100)/100,(p.dg>0?1:0)|(p.tk>0?2:0)|(p.stun>0?4:0)]);
-  return {t:'s',p:pl,b:[r1(ball.x),r1(ball.y)],c:[blue.indexOf(ctrl),ctrlR?red.indexOf(ctrlR):-1],sc:score,tl:Math.round(timeLeft*10)/10,fz:freeze,fl:flash};
+  return {t:'s',q:++netSnapSeq,p:pl,b:[r1(ball.x),r1(ball.y)],c:[blue.indexOf(ctrl),ctrlR?red.indexOf(ctrlR):-1],sc:score,tl:Math.round(timeLeft*10)/10,fz:freeze,fl:flash};
 }
 function hostTick(dt){
   hostSnapT+=dt;
-  if(hostSnapT>=1/20){hostSnapT=0;netSend(mkSnap())}
+  if(hostSnapT>=SNAP_RATE){
+    hostSnapT%=SNAP_RATE;
+    netSend(mkSnap());
+  }
 }
 function sendInput(){
   const ix=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0)+joy.x;
   const iy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0)+joy.y;
   if(actPressed){gAct++;actPressed=false}
   if(switchP){gSw++;switchP=false}
-  netSend({t:'i',ix:Math.round(num(ix,-1,1)*100)/100,iy:Math.round(num(iy,-1,1)*100)/100,a:mouseOn?[Math.round(aim.x),Math.round(aim.y)]:null,kd:(keys[' ']||mouseL||touchKick)?1:0,an:gAct,sn:gSw});
+  netSend({t:'i',q:++netInputSeq,ix:Math.round(num(ix,-1,1)*100)/100,iy:Math.round(num(iy,-1,1)*100)/100,a:mouseOn?[Math.round(aim.x),Math.round(aim.y)]:null,kd:(keys[' ']||mouseL||touchKick)?1:0,an:gAct,sn:gSw});
 }
 const lerpA=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 function applySnap(){
@@ -1027,7 +1037,7 @@ function applySnap(){
   score=L.sc;timeLeft=L.tl;freeze=L.fz;flash=L.fl||'';
 }
 function guestFrame(dt){
-  gIn+=dt;if(gIn>=1/30){gIn=0;sendInput()}
+  gIn+=dt;if(gIn>=INPUT_RATE){gIn%=INPUT_RATE;sendInput()}
   const S=HS.r;
   if(keys[' ']||mouseL||touchKick){S.charging=true;S.charge=Math.min(1,S.charge+dt*60/50)}else{S.charging=false;S.charge=0}
   applySnap();
