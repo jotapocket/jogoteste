@@ -11,7 +11,7 @@
 html,body{height:100%;margin:0}
 body{background:#07111f;color:var(--ink);font-family:Arial,Helvetica,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:env(safe-area-inset-top,0) 8px env(safe-area-inset-bottom,0);user-select:none;-webkit-user-select:none;touch-action:none}
 h1{margin:0;font-size:20px;letter-spacing:1.5px;text-transform:uppercase}
-#hud{display:flex;gap:18px;align-items:center;font-size:22px;font-weight:800}
+#hud{display:flex;gap:18px;align-items:center;font-size:22px;font-weight:800}#pauseBtn{padding:7px 12px;font-size:13px;min-width:38px;line-height:1.2}#pauseBtn[hidden]{display:none}
 #hud .t{font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
 .b{color:#fff}.r{color:#fff}
 #wrap{position:relative;width:100%;max-width:1000px}
@@ -41,6 +41,7 @@ button.dark{background:#1b2b40;border-color:var(--line)}
 .tb th{color:var(--gold);padding:7px 8px;text-transform:uppercase;font-size:10px;letter-spacing:1px}.tb td{padding:6px 8px;border-top:1px solid var(--line)}.tb tr.me td{font-weight:800;color:var(--gold)}
 .grid{display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:center}
 .sm{font-size:12px;opacity:.92;max-width:70ch;margin:0}
+.stats-wrap{width:min(620px,94%);margin:12px auto 4px;padding:14px;background:rgba(16,30,49,.9);border:1px solid var(--line);text-align:left}.stats-wrap h3{margin:0 0 10px;color:var(--gold);font-size:11px;letter-spacing:2px;text-transform:uppercase}.stats-table{width:100%;border-collapse:collapse;font-size:12px}.stats-table th,.stats-table td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:center}.stats-table th:first-child,.stats-table td:first-child{text-align:left}.stats-table th{color:#aebbd0;font-size:10px;text-transform:uppercase;letter-spacing:1px}.stats-table td:first-child{color:#dce5f0}.stats-table tr:last-child td{border-bottom:0}.pause-panel{width:min(430px,94%);padding:26px;background:#101e31;border:1px solid rgba(232,189,99,.35);box-shadow:0 18px 60px #0009}.pause-panel h2{margin:0 0 8px}.pause-panel p{margin:0 0 18px;color:#aebbd0;font-size:12px}
 body.in-menu{background:#07111f;display:block;overflow:hidden;padding:0}
 body.in-menu>h1,body.in-menu>#hud,body.in-menu>#pad,body.in-menu>.hint{display:none}\nbody.in-menu>#wrap{display:block;position:static;width:0;height:0;max-width:none}body.in-menu canvas{display:none}
 body.in-menu #msg{position:fixed;inset:0;width:100%;height:100dvh;border-radius:0;padding:0;display:block!important;overflow:auto;background:#07111f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='600' viewBox='0 0 900 600'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%23172d48'/%3E%3Cstop offset='1' stop-color='%2307111f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='900' height='600' fill='url(%23g)'/%3E%3Cpath d='M0 420L900 120M0 520L900 220' stroke='%23ffffff' stroke-opacity='.035' stroke-width='70'/%3E%3C/svg%3E") center/cover}
@@ -172,7 +173,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none;filter:none}
 </head>
 <body>
 <h1>Fut Da Galera 2027</h1>
-<div id="hud"><span class="tn"><i class="sw" id="sw1"></i><span id="n1">Você</span></span><span id="sb">0</span><span class="t" id="tm">4:00</span><span id="sr">0</span><span class="tn"><span id="n2">CPU</span><i class="sw" id="sw2"></i></span></div>
+<div id="hud"><span class="tn"><i class="sw" id="sw1"></i><span id="n1">Você</span></span><span id="sb">0</span><span class="t" id="tm">4:00</span><span id="sr">0</span><span class="tn"><span id="n2">CPU</span><i class="sw" id="sw2"></i></span><button id="pauseBtn" class="dark" type="button" title="Pausar partida">Ⅱ</button></div>
 <div id="wrap">
 <canvas id="c" width="960" height="540"></canvas>
 <div id="msg"></div>
@@ -185,8 +186,9 @@ const VW=960,VH=540,W=1500,H=900,GY=H/2,GH=130,M=40,R=10,K=.55,Q=.65,DUR=240;
 const cam={x:0,y:0},ms={x:VW/2,y:VH/2};let snapCam=true;
 const msg=document.getElementById('msg'),sb=document.getElementById('sb'),sr=document.getElementById('sr'),tm=document.getElementById('tm');
 const keys={};let joy={x:0,y:0},mouseL=false,touchKick=false,actPressed=false,switchP=false,mouseOn=false,aim={x:W/2,y:GY};
+const freshStats=()=>({shots:[0,0],onTarget:[0,0],saves:[0,0],tackles:[0,0],passes:[0,0],possession:[0,0]});let matchStats=freshStats();
 const HS={b:{charge:0,charging:false},r:{charge:0,charging:false}};let ctrlR=null,mineSide='b',OL=null;
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!keys[k]){if(k==='shift'||k==='e')actPressed=true;if(k==='q')switchP=true}keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault()});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if((k==='p'||k==='escape')&&!OL&&(state==='play'||state==='paused')){e.preventDefault();togglePause();return}if(!keys[k]){if(k==='shift'||k==='e')actPressed=true;if(k==='q')switchP=true}keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 const fine=matchMedia('(pointer:fine)').matches;
 addEventListener('mousemove',e=>{if(!fine)return;const r=cv.getBoundingClientRect();ms.x=(e.clientX-r.left)*VW/r.width;ms.y=(e.clientY-r.top)*VH/r.height;mouseOn=true});
@@ -202,11 +204,18 @@ function mk(team){
   const dir=team==='b'?1:-1;
   return FORM.map(([role,fx,fy])=>{const p=P(px(role==='g'?fx:fx*.64,dir),M+fy*(H-2*M),team,role,dir>0?0:Math.PI);p.fx=fx;p.fy=fy;return p});
 }
+function setPauseButton(){const b=document.getElementById('pauseBtn');if(b)b.hidden=!!OL||!(state==='play'||state==='paused')}
+function togglePause(){
+  if(OL||!(state==='play'||state==='paused'))return;
+  if(state==='play'){state='paused';keys[' ']=false;mouseL=false;touchKick=false;actPressed=false;joy={x:0,y:0};msg.innerHTML='<div class="pause-panel"><div class="eyebrow">FDG · Partida pausada</div><h2>Jogo interrompido</h2><p>Respire, ajuste sua estratégia e volte quando quiser.</p><div class="row"><button id="resumeGame">Continuar</button><button class="secondary" id="exitPaused">Sair da partida</button></div></div>';msg.style.display='flex';const r=document.getElementById('resumeGame'),x=document.getElementById('exitPaused');r.onclick=()=>{state='play';msg.style.display='none';last=performance.now();acc=0;setPauseButton()};x.onclick=()=>{state='menu';if(tourMatch)showTour();else showMenu();setPauseButton()};
+  }else{state='play';msg.style.display='none';last=performance.now();acc=0;}setPauseButton();
+}
+document.getElementById('pauseBtn').addEventListener('click',togglePause);
 function reset(){
-  ball={x:W/2,y:GY,vx:0,vy:0,owner:null,lockP:null,free:0,target:null,tt:0};
+  ball={x:W/2,y:GY,vx:0,vy:0,owner:null,lockP:null,free:0,target:null,tt:0,shot:null};
   blue=mk('b');red=mk('r');ctrl=blue[9];ctrlR=OL?red[9]:null;freeze=60;HS.b.charge=0;HS.b.charging=false;HS.r.charge=0;HS.r.charging=false;snapCam=true;TS.b.combo=TS.r.combo=null;TS.b.ov=TS.r.ov=0;
 }
-function start(){OL=null;mineSide='b';document.body.classList.remove('in-menu');const sd=document.getElementById('selD');if(sd)lvl=+sd.value;computeKits();score=[0,0];timeLeft=curDur;sb.textContent=0;sr.textContent=0;reset();state='play';msg.style.display='none';last=performance.now()}
+function start(){OL=null;mineSide='b';document.body.classList.remove('in-menu');const sd=document.getElementById('selD');if(sd)lvl=+sd.value;computeKits();score=[0,0];timeLeft=curDur;matchStats=freshStats();sb.textContent=0;sr.textContent=0;reset();state='play';msg.style.display='none';last=performance.now();acc=0;setPauseButton()}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function nearest(arr){let b=arr[1],d=1e9;for(const p of arr){if(p.role==='g')continue;const k=dist(p,ball);if(k<d){d=k;b=p}}return b}
 function move(p,dx,dy,sp){if(p.stun>0)sp*=.4;const l=Math.hypot(dx,dy)||1;p.vx+=(dx/l)*sp*.18;p.vy+=(dy/l)*sp*.18}
@@ -214,7 +223,13 @@ function goTo(p,tx,ty,sp){const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy);if(d<4)r
 function kick(p,tx,ty,pow){
   const dx=tx-ball.x,dy=ty-ball.y,l=Math.hypot(dx,dy)||1;
   ball.vx=dx/l*pow+p.vx*.3;ball.vy=dy/l*pow+p.vy*.3;
-  ball.owner=null;ball.lockP=p;ball.free=22;p.cool=18;ball.target=null;
+  ball.owner=null;ball.lockP=p;ball.free=22;p.cool=18;ball.target=null;ball.shot=null;
+  if(!OL&&p.role!=='g'){const side=p.team==='b'?0:1,goalX=p.team==='b'?W-M:M,attacking=p.team==='b'?tx>p.x:tx<p.x;
+    if(attacking&&Math.abs(tx-goalX)<(W-2*M)*.58&&Math.abs(ty-GY)<GH*.82){
+      matchStats.shots[side]++;const vx=ball.vx,vy=ball.vy,projected=Math.abs(vx)>.01?ball.y+vy/vx*(goalX-ball.x):Infinity,on=projected>GY-GH/2&&projected<GY+GH/2;
+      if(on)matchStats.onTarget[side]++;ball.shot={team:p.team,onTarget:on};
+    }
+  }
 }
 // ação: com a bola = drible; sem a bola = bote (na direção dada)
 function doAction(p,dx,dy,assist){
@@ -234,7 +249,7 @@ function tackleCheck(p){
     p.tk=0;
     if(o.dg>0){p.stun=50}
     else if(Math.random()<(o.team==='r'?LV[lvl]:LV[0]).keep){p.stun=30}
-    else{ball.owner=p;ball.lockP=o;ball.free=30;o.cool=30;o.stun=30;ball.target=null}
+    else{ball.owner=p;ball.lockP=o;ball.free=30;o.cool=30;o.stun=30;ball.target=null;if(!OL)matchStats.tackles[p.team==='b'?0:1]++}
   }
 }
 function segDist(o,a,b){const dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy||1;let t=((o.x-a.x)*dx+(o.y-a.y)*dy)/l2;t=Math.max(0,Math.min(1,t));return Math.hypot(o.x-(a.x+t*dx),o.y-(a.y+t*dy))}
@@ -263,6 +278,7 @@ function bestPass(p,t,opp,dir){
   return best;
 }
 function passTo(p,q,L){
+  if(!OL)matchStats.passes[p.team==='b'?0:1]++;
   const d=Math.hypot(L.x-ball.x,L.y-ball.y);
   kick(p,L.x,L.y,Math.min(13,5.5+.0125*d/K));
   ball.target=q;ball.tt=100;
@@ -488,6 +504,7 @@ function ballHit(all){
     let dx=ball.x-p.x,dy=ball.y-p.y,d=Math.hypot(dx,dy);
     const rr=R+6;
     if(d>=rr)continue;
+    if(ball.shot){if(p.role==='g'&&p.team!==ball.shot.team&&!OL)matchStats.saves[p.team==='b'?0:1]++;ball.shot=null}
     if(d<.01){dx=ball.vx||1;dy=ball.vy;d=Math.hypot(dx,dy)||1}
     const nx=dx/d,ny=dy/d,vn=(ball.vx-p.vx)*nx+(ball.vy-p.vy)*ny;
     ball.x=p.x+nx*(rr+.3);ball.y=p.y+ny*(rr+.3);
@@ -566,6 +583,7 @@ function step(){
   if(ball.x>W-M){if(inGoalY&&ball.x>W-M+6){goal(0);return}if(!inGoalY){ball.x=W-M;ball.vx=-Math.abs(ball.vx)*.8}}
   if(ball.x<M-6){ball.x=M-6;ball.vx=Math.abs(ball.vx)*.4}
   if(ball.x>W-M+6){ball.x=W-M+6;ball.vx=-Math.abs(ball.vx)*.4}
+  if(!OL){let poss=ball.owner;if(!poss){let near=null,nd=42;for(const p of all){if(p.role==='g')continue;const d=dist(p,ball);if(d<nd){nd=d;near=p}}poss=near}if(poss)matchStats.possession[poss.team==='b'?0:1]+=1/60}
 }
 function updCam(){
   const c=mine()||ctrl,fx=c.x*.6+ball.x*.4,fy=c.y*.6+ball.y*.4;
@@ -632,7 +650,7 @@ function loop(now){
     if(freeze<=0)timeLeft-=dt;
     const t=Math.max(0,Math.ceil(timeLeft));tm.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
     if(timeLeft<=0){
-      state='end';flash='';
+      state='end';flash='';setPauseButton();
       const r=score[0]>score[1]?'Vitória!':score[0]<score[1]?'Derrota':'Empate';
       if(OL)netSend({t:'e',sc:score});
       endScreen(r);
@@ -643,30 +661,30 @@ function loop(now){
 
 // ---------- times e uniformes (cores aproximadas, sem escudos) ----------
 const TEAMS=[
-{name:'Corinthians',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#111111',pat:'solid'},
-{name:'Palmeiras',conf:'CONMEBOL',c1:'#0b6b3a',c2:'#ffffff',pat:'solid'},
+{name:'Corinthians',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#111111',pat:'thin'},
+{name:'Palmeiras',conf:'CONMEBOL',c1:'#0b6b3a',c2:'#ffffff',pat:'center'},
 {name:'Flamengo',conf:'CONMEBOL',c1:'#d3202b',c2:'#111111',pat:'stripes'},
 {name:'Fluminense',conf:'CONMEBOL',c1:'#7a1f2b',c2:'#0d7a46',pat:'stripes'},
-{name:'Cruzeiro',conf:'CONMEBOL',c1:'#1647b5',c2:'#ffffff',pat:'solid'},
+{name:'Cruzeiro',conf:'CONMEBOL',c1:'#1647b5',c2:'#ffffff',pat:'thin'},
 {name:'Atlético-MG',conf:'CONMEBOL',c1:'#f2f2f2',c2:'#111111',pat:'stripes'},
 {name:'Boca Juniors',conf:'CONMEBOL',c1:'#12306f',c2:'#f7c600',pat:'band'},
 {name:'River Plate',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#d3202b',pat:'sash'},
-{name:'Nacional',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#1a3a8f',pat:'solid'},
+{name:'Nacional',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#1a3a8f',pat:'band'},
 {name:'Peñarol',conf:'CONMEBOL',c1:'#f5c400',c2:'#111111',pat:'stripes'},
 {name:'Cerro Porteño',conf:'CONMEBOL',c1:'#1b4fa8',c2:'#c8102e',pat:'stripes'},
-{name:'Real Madrid',conf:'UEFA',c1:'#f5f5f5',c2:'#c9a227',pat:'solid'},
+{name:'Real Madrid',conf:'UEFA',c1:'#f5f5f5',c2:'#c9a227',pat:'thin'},
 {name:'Barcelona',conf:'UEFA',c1:'#a50044',c2:'#004d98',pat:'stripes'},
 {name:'Manchester City',conf:'UEFA',c1:'#6cabdd',c2:'#ffffff',pat:'solid'},
-{name:'Manchester United',conf:'UEFA',c1:'#da291c',c2:'#fbe122',pat:'solid'},
-{name:'Chelsea',conf:'UEFA',c1:'#034694',c2:'#ffffff',pat:'solid'},
+{name:'Manchester United',conf:'UEFA',c1:'#da291c',c2:'#fbe122',pat:'center'},
+{name:'Chelsea',conf:'UEFA',c1:'#034694',c2:'#ffffff',pat:'thin'},
 {name:'Atlético de Madrid',conf:'UEFA',c1:'#cb3524',c2:'#f5f5f5',pat:'stripes'},
-{name:'Bayern de Munique',conf:'UEFA',c1:'#dc052d',c2:'#0066b2',pat:'solid'},
+{name:'Bayern de Munique',conf:'UEFA',c1:'#dc052d',c2:'#0066b2',pat:'band'},
 {name:'Milan',conf:'UEFA',c1:'#c8102e',c2:'#111111',pat:'stripes'},
 {name:'Inter de Milão',conf:'UEFA',c1:'#0b3d91',c2:'#111111',pat:'stripes'},
 {name:'Grêmio',conf:'CONMEBOL',c1:'#1b8ad1',c2:'#111111',pat:'stripes'},
-{name:'Internacional',conf:'CONMEBOL',c1:'#d3202b',c2:'#ffffff',pat:'solid'},
+{name:'Internacional',conf:'CONMEBOL',c1:'#d3202b',c2:'#ffffff',pat:'center'},
 {name:'São Paulo',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#d3202b',pat:'band'},
-{name:'Santos',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#111111',pat:'solid'},
+{name:'Santos',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#111111',pat:'thin'},
 {name:'Vasco',conf:'CONMEBOL',c1:'#111111',c2:'#f5f5f5',pat:'sash'},
 {name:'Botafogo',conf:'CONMEBOL',c1:'#111111',c2:'#f5f5f5',pat:'stripes'},
 {name:'Bahia',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#1b4fa8',pat:'halves'},
@@ -674,23 +692,23 @@ const TEAMS=[
 {name:'Athletico-PR',conf:'CONMEBOL',c1:'#d3202b',c2:'#111111',pat:'halves'},
 {name:'Bragantino',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#d3202b',pat:'solid'},
 {name:'Racing Club',conf:'CONMEBOL',c1:'#74acdf',c2:'#f5f5f5',pat:'stripes'},
-{name:'Independiente',conf:'CONMEBOL',c1:'#d3202b',c2:'#12306f',pat:'solid'},
+{name:'Independiente',conf:'CONMEBOL',c1:'#d3202b',c2:'#12306f',pat:'band'},
 {name:'Estudiantes',conf:'CONMEBOL',c1:'#d3202b',c2:'#f5f5f5',pat:'stripes'},
 {name:'Colo-Colo',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#111111',pat:'solid'},
 {name:'Olimpia',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#111111',pat:'band'},
 {name:'LDU Quito',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#1b4fa8',pat:'solid'},
 {name:'Atlético Nacional',conf:'CONMEBOL',c1:'#0d7a46',c2:'#f5f5f5',pat:'stripes'},
-{name:'Barcelona SC',conf:'CONMEBOL',c1:'#f5c400',c2:'#111111',pat:'solid'},
+{name:'Barcelona SC',conf:'CONMEBOL',c1:'#f5c400',c2:'#111111',pat:'thin'},
 {name:'Paris Saint-Germain',conf:'UEFA',c1:'#12306f',c2:'#d3202b',pat:'band'},
-{name:'Liverpool',conf:'UEFA',c1:'#d3202b',c2:'#f5f5f5',pat:'solid'},
+{name:'Liverpool',conf:'UEFA',c1:'#d3202b',c2:'#f5f5f5',pat:'center'},
 {name:'Arsenal',conf:'UEFA',c1:'#e41e26',c2:'#f5f5f5',pat:'halves'},
 {name:'Juventus',conf:'UEFA',c1:'#f5f5f5',c2:'#111111',pat:'stripes'},
 {name:'Napoli',conf:'UEFA',c1:'#12a0d7',c2:'#ffffff',pat:'solid'},
-{name:'Borussia Dortmund',conf:'UEFA',c1:'#fde100',c2:'#111111',pat:'solid'},
-{name:'Benfica',conf:'UEFA',c1:'#d3202b',c2:'#f5f5f5',pat:'solid'},
+{name:'Borussia Dortmund',conf:'UEFA',c1:'#fde100',c2:'#111111',pat:'thin'},
+{name:'Benfica',conf:'UEFA',c1:'#d3202b',c2:'#f5f5f5',pat:'band'},
 {name:'Porto',conf:'UEFA',c1:'#1b4fa8',c2:'#f5f5f5',pat:'stripes'},
 {name:'Ajax',conf:'UEFA',c1:'#f5f5f5',c2:'#d3202b',pat:'band'},
-{name:'Tottenham',conf:'UEFA',c1:'#f5f5f5',c2:'#12306f',pat:'solid'},
+{name:'Tottenham',conf:'UEFA',c1:'#f5f5f5',c2:'#12306f',pat:'center'},
 {name:'Atalanta',conf:'UEFA',c1:'#12306f',c2:'#111111',pat:'stripes'},
 {name:'Sporting',conf:'UEFA',c1:'#0d7a46',c2:'#f5f5f5',pat:'halves'}];
 const BR=new Set(['Corinthians','Palmeiras','Flamengo','Fluminense','Cruzeiro','Atlético-MG','Grêmio','Internacional','São Paulo','Santos','Vasco','Botafogo','Bahia','Fortaleza','Athletico-PR','Bragantino']);
@@ -704,7 +722,7 @@ const rgb=h=>{const n=parseInt(h.slice(1),16);return[n>>16,(n>>8)&255,n&255]};
 const lum=h=>{const c=rgb(h);return(.299*c[0]+.587*c[1]+.114*c[2])/255};
 const cdist=(a,b)=>{const x=rgb(a),y=rgb(b);return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])};
 const mix=(a,b)=>{const x=rgb(a),y=rgb(b);return'#'+[0,1,2].map(i=>Math.round((x[i]+y[i])/2).toString(16).padStart(2,'0')).join('')};
-const vis=k=>(k.pat==='stripes'||k.pat==='halves')?mix(k.c1,k.c2):k.c1;
+const vis=k=>(k.pat==='stripes'||k.pat==='thin'||k.pat==='halves')?mix(k.c1,k.c2):k.c1;
 function teamInitials(team){
  const special={'Atlético-MG':'CAM','Athletico-PR':'CAP','Manchester City':'MCI','Manchester United':'MUN','Paris Saint-Germain':'PSG','Bayern de Munique':'FCB','Borussia Dortmund':'BVB','Boca Juniors':'CABJ','River Plate':'CARP','Real Madrid':'RMCF','Atlético de Madrid':'ATM','Inter de Milão':'IM','Barcelona SC':'BSC','LDU Quito':'LDU','Atlético Nacional':'AN','Cerro Porteño':'CCP','Bragantino':'RB','Flamengo':'CRF','Fluminense':'FFC','Corinthians':'SCCP','Palmeiras':'SEP','São Paulo':'SPFC','Grêmio':'GFBPA','Internacional':'SCI','Santos':'SFC','Vasco':'CRVG','Botafogo':'BFR','Cruzeiro':'CEC','Milan':'ACM','Chelsea':'CFC','Liverpool':'LFC','Arsenal':'AFC','Juventus':'J','Napoli':'SSC','Benfica':'SLB','Porto':'FCP','Ajax':'AFC','Tottenham':'THFC','Atalanta':'ABC','Nacional':'CNF','Peñarol':'CAP','Colo-Colo':'CC','Olimpia':'OFC'};
  if(special[team.name])return special[team.name];
@@ -727,6 +745,8 @@ function crestHTML(team){
  return '<span class="crest crest-generated" data-team="'+team.name+'">'+fallback+'</span>';
 }
 function swBg(k){
+  if(k.pat==='thin')return'repeating-linear-gradient(90deg,'+k.c1+' 0 5px,'+k.c2+' 5px 6px)';
+  if(k.pat==='center')return'linear-gradient(90deg,'+k.c1+' 0 40%,'+k.c2+' 40% 60%,'+k.c1+' 60%)';
   if(k.pat==='stripes')return'repeating-linear-gradient(90deg,'+k.c1+' 0 4px,'+k.c2+' 4px 8px)';
   if(k.pat==='halves')return'linear-gradient(90deg,'+k.c1+' 50%,'+k.c2+' 50%)';
   if(k.pat==='band')return'linear-gradient('+k.c1+' 32%,'+k.c2+' 32% 68%,'+k.c1+' 68%)';
@@ -747,6 +767,9 @@ function drawKit(p){
   g.save();g.beginPath();g.arc(p.x,p.y,R,0,7);g.fillStyle=k.c1;g.fill();g.clip();
   g.fillStyle=k.c2;
   if(k.pat==='stripes'){for(let x=-R+4;x<R;x+=8)g.fillRect(p.x+x,p.y-R,4,2*R)}
+  else if(k.pat==='thin'){for(let x=-R+3;x<R;x+=6)g.fillRect(p.x+x,p.y-R,2,2*R)}
+  else if(k.pat==='center')g.fillRect(p.x-2.2,p.y-R,4.4,2*R);
+  else if(k.pat==='hoops'){for(let y=-R+3;y<R;y+=6)g.fillRect(p.x-R,p.y+y,2*R,2)}
   else if(k.pat==='halves')g.fillRect(p.x-R,p.y-R,R,2*R);
   else if(k.pat==='band')g.fillRect(p.x-R,p.y-3.5,2*R,7);
   else if(k.pat==='sash'){g.translate(p.x,p.y);g.rotate(-.75);g.fillRect(-R-2,-3.5,2*R+4,7)}
@@ -815,9 +838,14 @@ function showTourSetup(k){
   tourSelect.onchange=updateTourClub;updateTourClub();
   document.getElementById('tourStart').onclick=()=>{selB=+document.getElementById('selB').value;lvl=+document.getElementById('selD').value;newTour(k)};
 }
+function statsHTML(){
+  const a=matchStats.possession[0],b=matchStats.possession[1],total=a+b,pa=total?Math.round(a/total*100):50,pb=100-pa;
+  const rows=[['Posse de bola',pa+'%',pb+'%'],['Finalizações',matchStats.shots[0],matchStats.shots[1]],['No alvo',matchStats.onTarget[0],matchStats.onTarget[1]],['Defesas do goleiro',matchStats.saves[0],matchStats.saves[1]],['Desarmes',matchStats.tackles[0],matchStats.tackles[1]],['Passes',matchStats.passes[0],matchStats.passes[1]]];
+  return '<div class="stats-wrap"><h3>Estatísticas da partida</h3><table class="stats-table"><tr><th>'+KIT.nb+'</th><th>ESTATÍSTICA</th><th>'+KIT.nr+'</th></tr>'+rows.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[2]+'</td></tr>').join('')+'</table></div>';
+}
 function endScreen(r){
   if(OL){endOnline(r);return}
-  const sc='<p>Placar final: '+KIT.nb+' '+score[0]+' × '+score[1]+' '+KIT.nr+'</p>';
+  setPauseButton();const sc='<p>Placar final: '+KIT.nb+' '+score[0]+' × '+score[1]+' '+KIT.nr+'</p>'+statsHTML();
   if(tourMatch){
     const ko=T.stage==='ko'&&score[0]===score[1];
     document.body.classList.add('in-menu');msg.innerHTML='<h2>'+r+'</h2>'+sc+(ko?'<p>Empate no mata-mata: a decisão será nos pênaltis.</p>':'')+'<button id="go2">Continuar</button>';
@@ -1087,7 +1115,7 @@ function startOnline(cfg){
   score=[0,0];timeLeft=curDur;sb.textContent=0;sr.textContent=0;
   RI.ix=RI.iy=0;RI.aim=null;RI.kd=false;RI.actN=RI.actD=RI.swN=RI.swD=0;gAct=gSw=0;gIn=hostSnapT=0;snapBuf.length=0;
   netInputSeq=netSnapSeq=0;lastInputSeq=lastSnapSeq=-1;resetNetMetrics();setupNetDiag();
-  reset();state='play';msg.style.display='none';last=performance.now();acc=0;
+  reset();state='play';msg.style.display='none';last=performance.now();acc=0;setPauseButton();
 }
 function hostStart(){
   if(NET.role!=='host'||!NET.conn||!NET.conn.open||NET.oppTeam==null)return;
