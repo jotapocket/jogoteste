@@ -450,7 +450,6 @@ function goal(who){
 function step(){
   if(freeze>0){freeze--;actPressed=false;RI.actD=RI.actN;RI.swD=RI.swN;HS.b.charge=0;HS.b.charging=false;HS.r.charge=0;HS.r.charging=false;return}
   const all=[...blue,...red];
-  if(OL)RI.since=Math.min(255,RI.since+1);
   if(ball.tt>0&&--ball.tt===0)ball.target=null;
   ctrl=pickCtrl(blue,ctrl,'b',switchP);
   if(OL)ctrlR=pickCtrl(red,ctrlR,'r',RI.swN>RI.swD);
@@ -858,12 +857,12 @@ function showTour(){
 }
 // ================= MULTIPLAYER ONLINE 1x1 (WebRTC com sinalização PeerJS) =================
 // Anfitrião (time azul) roda a simulação; o convidado (time vermelho) envia comandos e recebe snapshots 20x/s.
-const RI={ix:0,iy:0,aim:null,kd:false,actN:0,actD:0,swN:0,swD:0,af:0,since:0};
+const RI={ix:0,iy:0,aim:null,kd:false,actN:0,actD:0,swN:0,swD:0};
 const NET={role:null,peer:null,conn:null,code:'',status:'idle',msg:'',oppTeam:null,hostTeam:null,my:null};
 let OLmode=false,snapBuf=[],gIn=0,hostSnapT=0,gAct=0,gSw=0;
 let netInputSeq=0,lastInputSeq=-1,netSnapSeq=0,lastSnapSeq=-1;
-const BASE_INTERP=95,INPUT_RATE=1/30,SNAP_RATE=1/30,NETPFX='fdg27-',CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function interpDelay(){return Math.max(50,Math.min(170,38+netLate*.9))}
+const BASE_INTERP=95,INPUT_RATE=1/30,SNAP_RATE=1/20,NETPFX='fdg27-',CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function interpDelay(){return Math.max(90,Math.min(170,BASE_INTERP+(netJitter||0)*0.55))}
 // STUN ajuda a descobrir rotas diretas. Para redes restritivas, configure um TURN próprio.
 // Preencha os três campos abaixo com os dados do seu provedor TURN; não use credenciais públicas compartilhadas.
 const TURN_URL='',TURN_USERNAME='',TURN_CREDENTIAL='';
@@ -913,7 +912,7 @@ function humanCtl(me,I,S){
   if(I.act){const mv=(I.ix||I.iy)?[I.ix,I.iy]:[Math.cos(me.fa),Math.sin(me.fa)];doAction(me,mv[0],mv[1],false)}
 }
 // ---------- conexão ----------
-function netSend(m,kind){try{if(NET.conn&&NET.conn.open){const dc=NET.conn.dataChannel,k=kind||m.t;if(dc&&dc.readyState==='open'){const limit=(k==='s'||k==='i')?4096:Infinity;if(dc.bufferedAmount>limit){if(k==='s')netDropped++;else if(k==='i')netInputDropped++;netQueue=dc.bufferedAmount;return false}}NET.conn.send(m);return true}}catch(e){}return false}
+function netSend(m){try{if(NET.conn&&NET.conn.open){const dc=NET.conn.dataChannel;if(dc&&dc.readyState==='open'){const limit=m.t==='s'?2048:m.t==='i'?2048:Infinity;if(dc.bufferedAmount>limit){if(m.t==='s')netDropped++;else if(m.t==='i')netInputDropped++;netQueue=dc.bufferedAmount;return false;}}NET.conn.send(m);return true}}catch(e){}return false}
 function netClose(){
   clearTimeout(netReconnectTimer);netReconnectTimer=null;
   const was=OL;
@@ -997,8 +996,6 @@ const validTeam=i=>Number.isInteger(i)&&i>=0&&i<TEAMS.length;
 const num=(v,lo,hi)=>Math.max(lo,Math.min(hi,+v||0));
 function onNetData(m){
   if(!m||typeof m!=='object')return;
-  if(m instanceof ArrayBuffer||ArrayBuffer.isView(m)){onBin(m);return}
-  if(m.t==='fb'){NET.json=true;return}
   if(NET.role==='host'){
     if(m.t==='resume'&&OL&&(state==='play'||state==='end'))netSend({t:'state',s:mkSnap()});
     else if(m.t==='team'&&validTeam(m.i)){NET.oppTeam=m.i;renderOnline();refreshPreview()}
@@ -1006,18 +1003,19 @@ function onNetData(m){
       if(Number.isInteger(m.q))lastInputSeq=m.q;
       RI.ix=num(m.ix,-1,1);RI.iy=num(m.iy,-1,1);
       RI.aim=(Array.isArray(m.a)&&isFinite(m.a[0])&&isFinite(m.a[1]))?{x:num(m.a[0],0,W),y:num(m.a[1],0,H)}:null;
-      RI.kd=!!m.kd;RI.actN=m.an|0;RI.swN=m.sn|0;RI.af=m.f>>>0;RI.since=0;lastInAt=performance.now();
+      RI.kd=!!m.kd;RI.actN=m.an|0;RI.swN=m.sn|0;
     }
   }else if(NET.role==='guest'){
-    if(m.t==='state'&&m.s&&Array.isArray(m.s.p)){snapBuf.length=0;PR.ok=false;pushSnap(m.s);netReconnectAttempts=0;NET.status='conn';NET.msg='';updateNetDiag();}
+    if(m.t==='state'&&m.s&&Array.isArray(m.s.p)){snapBuf.length=0;snapBuf.push({at:performance.now(),s:m.s});netReconnectAttempts=0;NET.status='conn';NET.msg='';updateNetDiag();}
     else if(m.t==='host'&&validTeam(m.i)){NET.hostTeam=m.i;renderOnline();refreshPreview()}
     else if(m.t==='start'&&validTeam(m.b)&&validTeam(m.r))startOnline(m);
     else if(m.t==='s'&&Array.isArray(m.p)&&m.p.length===22&&(Number.isInteger(m.q)?m.q>lastSnapSeq:true)){
       if(Number.isInteger(m.q))lastSnapSeq=m.q;
-      pushSnap(m);
+      snapBuf.push({at:performance.now(),s:m});
+      if(snapBuf.length>6)snapBuf.splice(0,snapBuf.length-6);
     }
     else if(m.t==='e'&&Array.isArray(m.sc)&&state==='play'){
-      score=[m.sc[0]|0,m.sc[1]|0];sb.textContent=score[0];sr.textContent=score[1];state='end';flash='';PR.on=false;
+      score=[m.sc[0]|0,m.sc[1]|0];sb.textContent=score[0];sr.textContent=score[1];state='end';flash='';
       endScreen(score[1]>score[0]?'Vitória!':score[1]<score[0]?'Derrota':'Empate');
     }
   }
@@ -1032,7 +1030,6 @@ function startOnline(cfg){
   score=[0,0];timeLeft=curDur;sb.textContent=0;sr.textContent=0;
   RI.ix=RI.iy=0;RI.aim=null;RI.kd=false;RI.actN=RI.actD=RI.swN=RI.swD=0;gAct=gSw=0;gIn=hostSnapT=0;snapBuf.length=0;
   netInputSeq=netSnapSeq=0;lastInputSeq=lastSnapSeq=-1;resetNetMetrics();setupNetDiag();
-  lastInF=-1;gF=0;gAcc=0;PR.on=NET.role==='guest';PR.ok=false;PR.hist.length=0;PR.acd=0;PR.chg=false;PR.own=false;PR.ox=PR.oy=0;PR.tk=0;netOffs.length=0;netOff=null;netLate=0;lastSnapAt=lastInAt=performance.now();RI.af=0;RI.since=0;
   reset();state='play';msg.style.display='none';last=performance.now();acc=0;
 }
 function hostStart(){
@@ -1042,180 +1039,51 @@ function hostStart(){
   netSend(cfg);startOnline(cfg);
 }
 // ---------- sincronização de estado ----------
-// Anfitrião -> convidado: snapshot binário (~270 bytes) 30x/s, com carimbo de tempo do anfitrião e confirmação (af/ak) dos comandos já aplicados.
-// Convidado -> anfitrião: comando binário (16 bytes) a cada passo. O convidado prevê o PRÓPRIO jogador localmente e corrige com os snapshots.
 const r1=v=>Math.round(v*10)/10;
-let lastInF=-1,netLate=0,netOffs=[],netOff=null,lastSnapAt=0,lastInAt=0,gF=0,gAcc=0;
-const PR={on:false,ok:false,idx:-1,x:0,y:0,vx:0,vy:0,tk:0,tdx:0,tdy:0,acd:0,chg:false,stun:0,own:false,bx:0,by:0,ox:0,oy:0,hist:[]};
-const HDR=21,SNAPLEN=HDR+8+22*11;
-const flashCode=()=>flash?(flash==='GOOOL!'?1:2):0;
-const flashText=c=>c===1?'GOOOL!':c===2?KIT.nr+' marcou':'';
-const ownerIdx=()=>ball.owner?[...blue,...red].indexOf(ball.owner):-1;
 function mkSnap(){
   const pl=[...blue,...red].map(p=>[r1(p.x),r1(p.y),Math.round(p.fa*100)/100,(p.dg>0?1:0)|(p.tk>0?2:0)|(p.stun>0?4:0),r1(p.vx),r1(p.vy)]);
-  return {t:'s',q:++netSnapSeq,ts:Math.round(performance.now()),af:RI.af,ak:Math.min(255,RI.since),o:ownerIdx(),p:pl,b:[r1(ball.x),r1(ball.y),r1(ball.vx),r1(ball.vy)],c:[blue.indexOf(ctrl),ctrlR?red.indexOf(ctrlR):-1],sc:score,tl:Math.round(timeLeft*10)/10,fz:freeze,fl:flash};
-}
-const clampI=v=>Math.max(-32767,Math.min(32767,Math.round(v)));
-function encSnap(){
-  const v=new DataView(new ArrayBuffer(SNAPLEN));let o=0;
-  v.setUint8(o++,1);v.setUint16(o,(++netSnapSeq)&0xffff,true);o+=2;
-  v.setUint32(o,Math.round(performance.now())>>>0,true);o+=4;
-  v.setUint32(o,RI.af>>>0,true);o+=4;
-  v.setUint8(o++,Math.min(255,RI.since));
-  v.setUint16(o,Math.max(0,Math.round(timeLeft*10)),true);o+=2;
-  v.setUint8(o++,Math.max(0,Math.min(255,freeze)));
-  v.setInt8(o++,blue.indexOf(ctrl));v.setInt8(o++,ctrlR?red.indexOf(ctrlR):-1);v.setInt8(o++,ownerIdx());
-  v.setUint8(o++,Math.min(255,score[0]));v.setUint8(o++,Math.min(255,score[1]));v.setUint8(o++,flashCode());
-  v.setInt16(o,clampI(ball.x*8),true);o+=2;v.setInt16(o,clampI(ball.y*8),true);o+=2;
-  v.setInt16(o,clampI(ball.vx*100),true);o+=2;v.setInt16(o,clampI(ball.vy*100),true);o+=2;
-  for(const p of [...blue,...red]){
-    v.setInt16(o,clampI(p.x*8),true);o+=2;v.setInt16(o,clampI(p.y*8),true);o+=2;
-    v.setInt16(o,clampI(p.fa*1000),true);o+=2;
-    v.setInt16(o,clampI(p.vx*100),true);o+=2;v.setInt16(o,clampI(p.vy*100),true);o+=2;
-    v.setUint8(o++,(p.dg>0?1:0)|(p.tk>0?2:0)|(p.stun>0?4:0));
-  }
-  return v.buffer;
-}
-const seqNewer=(q,last)=>last<0||(((q-last)&0xffff)>0&&((q-last)&0xffff)<0x8000);
-function onBin(m){
-  const ab=m instanceof ArrayBuffer?m:m.buffer.slice(m.byteOffset,m.byteOffset+m.byteLength);
-  const v=new DataView(ab);if(v.byteLength<1)return;
-  const tag=v.getUint8(0);
-  if(tag===1&&NET.role==='guest'&&v.byteLength>=SNAPLEN){
-    let o=1;const q=v.getUint16(o,true);o+=2;
-    if(!seqNewer(q,lastSnapSeq))return;lastSnapSeq=q;
-    const ts=v.getUint32(o,true);o+=4,af=v.getUint32(o,true);o+=4,ak=v.getUint8(o++),tl=v.getUint16(o,true)/10;o+=2;
-    const fz=v.getUint8(o++),cb=v.getInt8(o++),cr=v.getInt8(o++),ow=v.getInt8(o++),sb_=v.getUint8(o++),sr_=v.getUint8(o++),fl=v.getUint8(o++);
-    const b=[v.getInt16(o,true)/8,v.getInt16(o+2,true)/8,v.getInt16(o+4,true)/100,v.getInt16(o+6,true)/100];o+=8;
-    const p=[];
-    for(let k=0;k<22;k++){p.push([v.getInt16(o,true)/8,v.getInt16(o+2,true)/8,v.getInt16(o+4,true)/1000,v.getUint8(o+10),v.getInt16(o+6,true)/100,v.getInt16(o+8,true)/100]);o+=11}
-    pushSnap({t:'s',q,ts,af,ak,o:ow,p,b,c:[cb,cr],sc:[sb_,sr_],tl,fz,fl:flashText(fl)});
-  }else if(tag===2&&NET.role==='host'&&v.byteLength>=16){
-    const f=v.getUint32(1,true);if(f<=lastInF)return;lastInF=f;
-    const fl=v.getUint8(7);
-    RI.ix=v.getInt8(5)/100;RI.iy=v.getInt8(6)/100;RI.kd=!!(fl&1);
-    RI.aim=(fl&2)?{x:num(v.getUint16(8,true)/8,0,W),y:num(v.getUint16(10,true)/8,0,H)}:null;
-    RI.actN=v.getUint16(12,true);RI.swN=v.getUint16(14,true);RI.af=f;RI.since=0;lastInAt=performance.now();
-  }
-}
-// ---------- relógio do anfitrião: desloca o tempo de chegada pelo MENOR atraso observado (remove o jitter) ----------
-function pushSnap(m){
-  const at=performance.now(),o=at-(m.ts||0);
-  netOffs.push(o);if(netOffs.length>180)netOffs.shift();
-  let mn=Infinity;for(const x of netOffs)if(x<mn)mn=x;netOff=mn;
-  netLate=Math.max(netLate*.985,o-mn);
-  lastSnapAt=at;
-  snapBuf.push({at,ts:m.ts||0,s:m});if(snapBuf.length>14)snapBuf.shift();
-  reconcile(m);
+  return {t:'s',q:++netSnapSeq,p:pl,b:[r1(ball.x),r1(ball.y)],c:[blue.indexOf(ctrl),ctrlR?red.indexOf(ctrlR):-1],sc:score,tl:Math.round(timeLeft*10)/10,fz:freeze,fl:flash};
 }
 function hostTick(dt){
-  const now=performance.now();
-  if(now-netStatsAt>2000){netStatsAt=now;refreshNetStats()}
+  if(performance.now()-netStatsAt>2000){netStatsAt=performance.now();refreshNetStats()}
   hostSnapT+=dt;
   if(hostSnapT>=SNAP_RATE){
-    hostSnapT-=SNAP_RATE;if(hostSnapT>SNAP_RATE)hostSnapT=0;
-    netSend(NET.json?mkSnap():encSnap(),'s');
+    hostSnapT=0;
+    netSend(mkSnap());
   }
-  // se o navegador não entregar pacotes binários, volta para JSON
-  if(!NET.json&&state==='play'&&now-lastInAt>2500&&NET.conn&&NET.conn.open){NET.json=true;lastInF=-1;netSend({t:'fb'})}
 }
-function sendInput(I,f){
-  if(NET.json){netSend({t:'i',q:++netInputSeq,f,ix:Math.round(I.ix*100)/100,iy:Math.round(I.iy*100)/100,a:I.aim?[Math.round(I.aim.x),Math.round(I.aim.y)]:null,kd:I.kd?1:0,an:gAct,sn:gSw},'i');return}
-  const v=new DataView(new ArrayBuffer(16));
-  v.setUint8(0,2);v.setUint32(1,f>>>0,true);v.setInt8(5,Math.round(I.ix*100));v.setInt8(6,Math.round(I.iy*100));
-  v.setUint8(7,(I.kd?1:0)|(I.aim?2:0));
-  v.setUint16(8,I.aim?Math.round(num(I.aim.x,0,W)*8):0,true);v.setUint16(10,I.aim?Math.round(num(I.aim.y,0,H)*8):0,true);
-  v.setUint16(12,gAct&0xffff,true);v.setUint16(14,gSw&0xffff,true);
-  netSend(v.buffer,'i');
+function sendInput(){
+  const ix=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0)+joy.x;
+  const iy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0)+joy.y;
+  if(actPressed){gAct++;actPressed=false}
+  if(switchP){gSw++;switchP=false}
+  netSend({t:'i',q:++netInputSeq,ix:Math.round(num(ix,-1,1)*100)/100,iy:Math.round(num(iy,-1,1)*100)/100,a:mouseOn?[Math.round(aim.x),Math.round(aim.y)]:null,kd:(keys[' ']||mouseL||touchKick)?1:0,an:gAct,sn:gSw});
 }
 const lerpA=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
-// ---------- predição do jogador local (mesmas fórmulas do anfitrião, sem colisões) ----------
-function predStep(e){
-  const p=PR;let sp=e.chg?2.3:3.1;if(p.stun>0)sp*=.4;
-  if(e.ix||e.iy){const l=Math.hypot(e.ix,e.iy)||1;p.vx+=e.ix/l*sp*.18;p.vy+=e.iy/l*sp*.18}
-  if(e.actFx){if(e.dribble){p.vx+=e.dx*6.5;p.vy+=e.dy*6.5}else{p.tk=12;p.tdx=e.dx;p.tdy=e.dy;p.vx+=e.dx*6;p.vy+=e.dy*6}}
-  if(p.tk>0){const l=Math.hypot(p.tdx,p.tdy)||1,s4=p.stun>0?1.6:4;p.vx+=p.tdx/l*s4*.18;p.vy+=p.tdy/l*s4*.18;p.tk--}
-  p.x+=p.vx*K;p.y+=p.vy*K;p.vx*=.86;p.vy*=.86;
-  p.x=Math.max(M-8,Math.min(W-M+8,p.x));p.y=Math.max(M-8,Math.min(H-M+8,p.y));
-}
-// ao chegar um snapshot: volta ao estado do anfitrião e reaplica os comandos que ele ainda não viu
-function reconcile(S){
-  if(!PR.on)return;
-  const idx=S.c[1];if(idx<0)return;
-  const pa=S.p[11+idx],own=S.o===11+idx,wasOwn=PR.own;
-  PR.own=own;if(own&&!wasOwn){PR.bx=S.b[0];PR.by=S.b[1]}
-  if(!PR.ok||PR.idx!==idx||S.fz>0){
-    PR.ok=true;PR.idx=idx;PR.x=pa[0];PR.y=pa[1];PR.vx=pa[4]||0;PR.vy=pa[5]||0;PR.ox=PR.oy=0;PR.tk=0;PR.hist.length=0;PR.stun=(pa[3]&4)?1:0;return;
-  }
-  const done=(S.af>>>0)+(S.ak|0);
-  while(PR.hist.length&&PR.hist[0].f<done)PR.hist.shift();
-  const sx=PR.x+PR.ox,sy=PR.y+PR.oy;
-  PR.x=pa[0];PR.y=pa[1];PR.vx=pa[4]||0;PR.vy=pa[5]||0;PR.stun=(pa[3]&4)?1:0;PR.tk=(pa[3]&2)?6:0;
-  for(const e of PR.hist)predStep(e);
-  PR.ox=sx-PR.x;PR.oy=sy-PR.y;
-  if(Math.hypot(PR.ox,PR.oy)>90){PR.ox=PR.oy=0}
-}
 function applySnap(){
-  if(!snapBuf.length||netOff==null)return;
-  const rt=performance.now()-netOff-interpDelay();
-  let i=-1;for(let k=0;k<snapBuf.length;k++){if(snapBuf[k].ts<=rt)i=k;else break}
-  const A=snapBuf[Math.max(i,0)],B=snapBuf[i+1]||null,L=snapBuf[snapBuf.length-1].s;
-  let al=0,fr=0;
-  if(i>=0&&B)al=Math.max(0,Math.min(1,(rt-A.ts)/Math.max(1,B.ts-A.ts)));
-  else if(i>=0)fr=Math.min(150,rt-A.ts)/16.67;
+  if(!snapBuf.length)return;
+  const rt=performance.now()-interpDelay();
+  let i=-1;for(let k=0;k<snapBuf.length;k++){if(snapBuf[k].at<=rt)i=k;else break}
+  const A=snapBuf[Math.max(i,0)],B=snapBuf[i+1]||A,L=snapBuf[snapBuf.length-1].s;
+  const al=(A===B||i<0)?0:Math.max(0,Math.min(1,(rt-A.at)/(B.at-A.at||1)));
   if(i>1)snapBuf.splice(0,i-1);
   const all=[...blue,...red];
   for(let k=0;k<22;k++){
-    const p=all[k],pa=A.s.p[k],pb=B?B.s.p[k]:pa;
-    const jump=B&&Math.hypot(pb[0]-pa[0],pb[1]-pa[1])>150,t=jump?1:al;
-    p.x=pa[0]+(pb[0]-pa[0])*t+(fr?(pa[4]||0)*K*fr:0);p.y=pa[1]+(pb[1]-pa[1])*t+(fr?(pa[5]||0)*K*fr:0);
-    p.fa=lerpA(pa[2],pb[2],t);p.vx=pa[4]||0;p.vy=pa[5]||0;
+    const p=all[k],pa=A.s.p[k],pb=B.s.p[k],jump=Math.hypot(pb[0]-pa[0],pb[1]-pa[1])>150,t=jump?1:al;
+    p.x=pa[0]+(pb[0]-pa[0])*t;p.y=pa[1]+(pb[1]-pa[1])*t;p.fa=lerpA(pa[2],pb[2],t);if(L.p[k].length>5){p.vx=L.p[k][4];p.vy=L.p[k][5]}
     const f=L.p[k][3];p.dg=f&1?1:0;p.tk=f&2?1:0;p.stun=f&4?1:0;
   }
-  const ba=A.s.b,bb=B?B.s.b:ba,bj=B&&Math.hypot(bb[0]-ba[0],bb[1]-ba[1])>150,bt=bj?1:al;
-  ball.x=ba[0]+(bb[0]-ba[0])*bt+(fr?(ba[2]||0)*K*fr:0);ball.y=ba[1]+(bb[1]-ba[1])*bt+(fr?(ba[3]||0)*K*fr:0);
+  const ba=A.s.b,bb=B.s.b,bj=Math.hypot(bb[0]-ba[0],bb[1]-ba[1])>150,bt=bj?1:al;
+  ball.x=ba[0]+(bb[0]-ba[0])*bt;ball.y=ba[1]+(bb[1]-ba[1])*bt;
   ctrl=blue[L.c[0]]||ctrl;ctrlR=red[L.c[1]]||ctrlR;
-  // o jogador do convidado usa a posição prevista (sem atraso)
-  if(PR.on&&PR.ok&&ctrlR&&PR.idx===L.c[1]){
-    ctrlR.x=PR.x+PR.ox;ctrlR.y=PR.y+PR.oy;ctrlR.vx=PR.vx;ctrlR.vy=PR.vy;
-    if(mouseOn)ctrlR.fa=Math.atan2(aim.y-ctrlR.y,aim.x-ctrlR.x);
-    if(PR.own&&L.o===11+PR.idx){ball.x=PR.bx;ball.y=PR.by}
-  }
   score=L.sc;timeLeft=L.tl;freeze=L.fz;flash=L.fl||'';
 }
 function guestFrame(dt){
-  const now=performance.now();
-  if(now-netStatsAt>2000){netStatsAt=now;refreshNetStats()}
-  const S=HS.r,kd0=!!(keys[' ']||mouseL||touchKick);
-  if(kd0){S.charging=true;S.charge=Math.min(1,S.charge+dt*60/50)}else{S.charging=false;S.charge=0}
-  gAcc+=dt*60;
-  let steps=0;
-  while(gAcc>=1&&steps<4){
-    gAcc--;steps++;
-    const ix=num((keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0)+joy.x,-1,1);
-    const iy=num((keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0)+joy.y,-1,1);
-    const I={ix,iy,kd:kd0,aim:mouseOn?aim:null};
-    const act=actPressed;if(act){gAct++;actPressed=false}
-    if(switchP){gSw++;switchP=false}
-    if(PR.ok&&freeze<=0){
-      const e={f:gF,ix,iy,chg:PR.chg,actFx:false,dribble:false,dx:0,dy:0};
-      if(act&&PR.acd<=0&&PR.stun<=0){
-        const px_=PR.x+PR.ox,py_=PR.y+PR.oy,fa=mouseOn?Math.atan2(aim.y-py_,aim.x-px_):(ctrlR?ctrlR.fa:Math.PI);
-        let dx=(ix||iy)?ix:Math.cos(fa),dy=(ix||iy)?iy:Math.sin(fa);const l=Math.hypot(dx,dy)||1;
-        e.actFx=true;e.dribble=PR.own;e.dx=dx/l;e.dy=dy/l;PR.acd=75;
-      }
-      predStep(e);if(PR.acd>0)PR.acd--;PR.chg=kd0;
-      PR.hist.push(e);if(PR.hist.length>150)PR.hist.shift();
-      PR.ox*=.9;PR.oy*=.9;
-      if(PR.own){
-        const cx=PR.x+PR.ox,cy=PR.y+PR.oy,fa=mouseOn?Math.atan2(aim.y-cy,aim.x-cx):(ctrlR?ctrlR.fa:Math.PI);
-        PR.bx+=(cx+Math.cos(fa)*15-PR.bx)*.3;PR.by+=(cy+Math.sin(fa)*15-PR.by)*.3;
-      }
-    }
-    sendInput(I,gF);gF++;
-  }
+  if(performance.now()-netStatsAt>2000){netStatsAt=performance.now();refreshNetStats()}
+  gIn+=dt;if(gIn>=INPUT_RATE){gIn=0;sendInput()}
+  const S=HS.r;
+  if(keys[' ']||mouseL||touchKick){S.charging=true;S.charge=Math.min(1,S.charge+dt*60/50)}else{S.charging=false;S.charge=0}
   applySnap();
-  if(!NET.json&&state==='play'&&now-lastSnapAt>2500){NET.json=true;netSend({t:'fb'})}
   const t=Math.max(0,Math.ceil(timeLeft));tm.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
   sb.textContent=score[0];sr.textContent=score[1];
 }
