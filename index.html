@@ -661,22 +661,22 @@ function loop(now){
 
 // ---------- times e uniformes (cores aproximadas, sem escudos) ----------
 const TEAMS=[
-{name:'Corinthians',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#111111',pat:'thin'},
-{name:'Palmeiras',conf:'CONMEBOL',c1:'#0b6b3a',c2:'#ffffff',pat:'center'},
-{name:'Flamengo',conf:'CONMEBOL',c1:'#d3202b',c2:'#111111',pat:'stripes'},
+{name:'Corinthians',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#111111',pat:'solid'},
+{name:'Palmeiras',conf:'CONMEBOL',c1:'#0b6b3a',c2:'#ffffff',pat:'solid'},
+{name:'Flamengo',conf:'CONMEBOL',c1:'#d3202b',c2:'#111111',pat:'hstripes'},
 {name:'Fluminense',conf:'CONMEBOL',c1:'#7a1f2b',c2:'#0d7a46',pat:'stripes'},
-{name:'Cruzeiro',conf:'CONMEBOL',c1:'#1647b5',c2:'#ffffff',pat:'thin'},
+{name:'Cruzeiro',conf:'CONMEBOL',c1:'#1647b5',c2:'#ffffff',pat:'solid'},
 {name:'Atlético-MG',conf:'CONMEBOL',c1:'#f2f2f2',c2:'#111111',pat:'stripes'},
 {name:'Boca Juniors',conf:'CONMEBOL',c1:'#12306f',c2:'#f7c600',pat:'band'},
 {name:'River Plate',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#d3202b',pat:'sash'},
-{name:'Nacional',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#1a3a8f',pat:'band'},
+{name:'Nacional',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#1a3a8f',pat:'solid'},
 {name:'Peñarol',conf:'CONMEBOL',c1:'#f5c400',c2:'#111111',pat:'stripes'},
 {name:'Cerro Porteño',conf:'CONMEBOL',c1:'#1b4fa8',c2:'#c8102e',pat:'stripes'},
-{name:'Real Madrid',conf:'UEFA',c1:'#f5f5f5',c2:'#c9a227',pat:'thin'},
+{name:'Real Madrid',conf:'UEFA',c1:'#f5f5f5',c2:'#c9a227',pat:'solid'},
 {name:'Barcelona',conf:'UEFA',c1:'#a50044',c2:'#004d98',pat:'stripes'},
 {name:'Manchester City',conf:'UEFA',c1:'#6cabdd',c2:'#ffffff',pat:'solid'},
-{name:'Manchester United',conf:'UEFA',c1:'#da291c',c2:'#fbe122',pat:'center'},
-{name:'Chelsea',conf:'UEFA',c1:'#034694',c2:'#ffffff',pat:'thin'},
+{name:'Manchester United',conf:'UEFA',c1:'#da291c',c2:'#fbe122',pat:'solid'},
+{name:'Chelsea',conf:'UEFA',c1:'#034694',c2:'#ffffff',pat:'solid'},
 {name:'Atlético de Madrid',conf:'UEFA',c1:'#cb3524',c2:'#f5f5f5',pat:'stripes'},
 {name:'Bayern de Munique',conf:'UEFA',c1:'#dc052d',c2:'#0066b2',pat:'band'},
 {name:'Milan',conf:'UEFA',c1:'#c8102e',c2:'#111111',pat:'stripes'},
@@ -684,27 +684,27 @@ const TEAMS=[
 {name:'Grêmio',conf:'CONMEBOL',c1:'#1b8ad1',c2:'#111111',pat:'stripes'},
 {name:'Internacional',conf:'CONMEBOL',c1:'#d3202b',c2:'#ffffff',pat:'center'},
 {name:'São Paulo',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#d3202b',pat:'band'},
-{name:'Santos',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#111111',pat:'thin'},
+{name:'Santos',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#111111',pat:'solid'},
 {name:'Vasco',conf:'CONMEBOL',c1:'#111111',c2:'#f5f5f5',pat:'sash'},
 {name:'Botafogo',conf:'CONMEBOL',c1:'#111111',c2:'#f5f5f5',pat:'stripes'},
-{name:'Bahia',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#1b4fa8',pat:'halves'},
-{name:'Fortaleza',conf:'CONMEBOL',c1:'#1b4fa8',c2:'#d3202b',pat:'halves'},
-{name:'Athletico-PR',conf:'CONMEBOL',c1:'#d3202b',c2:'#111111',pat:'halves'},
+{name:'Bahia',conf:'CONMEBOL',c1:'#1b4fa8',c2:'#d3202b',pat:'vthick'},
+{name:'Fortaleza',conf:'CONMEBOL',c1:'#1b4fa8',c2:'#d3202b',pat:'hstripes'},
+{name:'Athletico-PR',conf:'CONMEBOL',c1:'#d3202b',c2:'#111111',pat:'sash'},
 {name:'Bragantino',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#d3202b',pat:'solid'},
 {name:'Racing Club',conf:'CONMEBOL',c1:'#74acdf',c2:'#f5f5f5',pat:'stripes'},
-{name:'Independiente',conf:'CONMEBOL',c1:'#d3202b',c2:'#12306f',pat:'band'},
+{name:'Independiente',conf:'CONMEBOL',c1:'#d3202b',c2:'#f5f5f5',pat:'solid'},
 {name:'Estudiantes',conf:'CONMEBOL',c1:'#d3202b',c2:'#f5f5f5',pat:'stripes'},
-{name:'Colo-Colo',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#111111',pat:'solid'},
+{name:'Colo-Colo',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#101827',pat:'solid'},
 {name:'Olimpia',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#111111',pat:'band'},
-{name:'LDU Quito',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#1b4fa8',pat:'solid'},
+{name:'LDU Quito',conf:'CONMEBOL',c1:'#f5f5f5',c2:'#1b3a8f',pat:'solid'},
 {name:'Atlético Nacional',conf:'CONMEBOL',c1:'#0d7a46',c2:'#f5f5f5',pat:'stripes'},
-{name:'Barcelona SC',conf:'CONMEBOL',c1:'#f5c400',c2:'#111111',pat:'thin'},
-{name:'Paris Saint-Germain',conf:'UEFA',c1:'#12306f',c2:'#d3202b',pat:'band'},
-{name:'Liverpool',conf:'UEFA',c1:'#d3202b',c2:'#f5f5f5',pat:'center'},
-{name:'Arsenal',conf:'UEFA',c1:'#e41e26',c2:'#f5f5f5',pat:'halves'},
+{name:'Barcelona SC',conf:'CONMEBOL',c1:'#f5c400',c2:'#c8102e',pat:'thin'},
+{name:'Paris Saint-Germain',conf:'UEFA',c1:'#12306f',c2:'#8b1538',pat:'center'},
+{name:'Liverpool',conf:'UEFA',c1:'#d3202b',c2:'#f5c400',pat:'solid'},
+{name:'Arsenal',conf:'UEFA',c1:'#e41e26',c2:'#f5f5f5',pat:'solid'},
 {name:'Juventus',conf:'UEFA',c1:'#f5f5f5',c2:'#111111',pat:'stripes'},
 {name:'Napoli',conf:'UEFA',c1:'#12a0d7',c2:'#ffffff',pat:'solid'},
-{name:'Borussia Dortmund',conf:'UEFA',c1:'#fde100',c2:'#111111',pat:'thin'},
+{name:'Borussia Dortmund',conf:'UEFA',c1:'#fde100',c2:'#111111',pat:'hstripes'},
 {name:'Benfica',conf:'UEFA',c1:'#d3202b',c2:'#f5f5f5',pat:'band'},
 {name:'Porto',conf:'UEFA',c1:'#1b4fa8',c2:'#f5f5f5',pat:'stripes'},
 {name:'Ajax',conf:'UEFA',c1:'#f5f5f5',c2:'#d3202b',pat:'band'},
@@ -722,7 +722,7 @@ const rgb=h=>{const n=parseInt(h.slice(1),16);return[n>>16,(n>>8)&255,n&255]};
 const lum=h=>{const c=rgb(h);return(.299*c[0]+.587*c[1]+.114*c[2])/255};
 const cdist=(a,b)=>{const x=rgb(a),y=rgb(b);return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])};
 const mix=(a,b)=>{const x=rgb(a),y=rgb(b);return'#'+[0,1,2].map(i=>Math.round((x[i]+y[i])/2).toString(16).padStart(2,'0')).join('')};
-const vis=k=>(k.pat==='stripes'||k.pat==='thin'||k.pat==='halves')?mix(k.c1,k.c2):k.c1;
+const vis=k=>(k.pat==='stripes'||k.pat==='vthick'||k.pat==='thin'||k.pat==='hstripes'||k.pat==='halves')?mix(k.c1,k.c2):k.c1;
 function teamInitials(team){
  const special={'Atlético-MG':'CAM','Athletico-PR':'CAP','Manchester City':'MCI','Manchester United':'MUN','Paris Saint-Germain':'PSG','Bayern de Munique':'FCB','Borussia Dortmund':'BVB','Boca Juniors':'CABJ','River Plate':'CARP','Real Madrid':'RMCF','Atlético de Madrid':'ATM','Inter de Milão':'IM','Barcelona SC':'BSC','LDU Quito':'LDU','Atlético Nacional':'AN','Cerro Porteño':'CCP','Bragantino':'RB','Flamengo':'CRF','Fluminense':'FFC','Corinthians':'SCCP','Palmeiras':'SEP','São Paulo':'SPFC','Grêmio':'GFBPA','Internacional':'SCI','Santos':'SFC','Vasco':'CRVG','Botafogo':'BFR','Cruzeiro':'CEC','Milan':'ACM','Chelsea':'CFC','Liverpool':'LFC','Arsenal':'AFC','Juventus':'J','Napoli':'SSC','Benfica':'SLB','Porto':'FCP','Ajax':'AFC','Tottenham':'THFC','Atalanta':'ABC','Nacional':'CNF','Peñarol':'CAP','Colo-Colo':'CC','Olimpia':'OFC'};
  if(special[team.name])return special[team.name];
@@ -733,6 +733,8 @@ function crestHTML(team){
  const i=TEAMS.indexOf(team),id='crestclip'+i,initials=teamInitials(team),c1=team.c1,c2=team.c2;
  let detail='';
  if(team.pat==='stripes')detail='<path d="M22 10V67M34 10V73M46 10V67M58 10V60" stroke="'+c2+'" stroke-width="6"/>';
+ else if(team.pat==='vthick')detail='<path d="M20 10V70M42 10V73M64 10V65" stroke="'+c2+'" stroke-width="12"/>';
+ else if(team.pat==='hstripes')detail='<path d="M10 25H70M10 48H70" stroke="'+c2+'" stroke-width="10"/>';
  else if(team.pat==='halves')detail='<path d="M40 8V72" stroke="'+c2+'" stroke-width="34"/>';
  else if(team.pat==='band')detail='<path d="M10 34H70V47H10Z" fill="'+c2+'"/>';
  else if(team.pat==='sash')detail='<path d="M15 59L65 15" stroke="'+c2+'" stroke-width="10"/>';
@@ -748,16 +750,70 @@ function swBg(k){
   if(k.pat==='thin')return'repeating-linear-gradient(90deg,'+k.c1+' 0 5px,'+k.c2+' 5px 6px)';
   if(k.pat==='center')return'linear-gradient(90deg,'+k.c1+' 0 40%,'+k.c2+' 40% 60%,'+k.c1+' 60%)';
   if(k.pat==='stripes')return'repeating-linear-gradient(90deg,'+k.c1+' 0 4px,'+k.c2+' 4px 8px)';
+  if(k.pat==='vthick')return'repeating-linear-gradient(90deg,'+k.c1+' 0 7px,'+k.c2+' 7px 14px)';
+  if(k.pat==='hstripes')return'repeating-linear-gradient(180deg,'+k.c1+' 0 4px,'+k.c2+' 4px 8px)';
   if(k.pat==='halves')return'linear-gradient(90deg,'+k.c1+' 50%,'+k.c2+' 50%)';
   if(k.pat==='band')return'linear-gradient('+k.c1+' 32%,'+k.c2+' 32% 68%,'+k.c1+' 68%)';
   if(k.pat==='sash')return'linear-gradient(135deg,'+k.c1+' 32%,'+k.c2+' 32% 68%,'+k.c1+' 68%)';
   return'radial-gradient(circle,'+k.c1+' 55%,'+k.c2+' 60%)';
 }
+const RESERVE_KITS={
+ 'Corinthians':{c1:'#111111',c2:'#f5f5f5',pat:'thin'},
+ 'Palmeiras':{c1:'#ffffff',c2:'#0b6b3a',pat:'solid'},
+ 'Flamengo':{c1:'#ffffff',c2:'#d3202b',pat:'solid'},
+ 'Fluminense':{c1:'#f5f5f5',c2:'#7a1f2b',pat:'solid'},
+ 'Cruzeiro':{c1:'#ffffff',c2:'#1647b5',pat:'center'},
+ 'Atlético-MG':{c1:'#111111',c2:'#f2f2f2',pat:'band'},
+ 'Boca Juniors':{c1:'#f7c600',c2:'#12306f',pat:'band'},
+ 'River Plate':{c1:'#111111',c2:'#d3202b',pat:'sash'},
+ 'Nacional':{c1:'#d3202b',c2:'#1a3a8f',pat:'solid'},
+ 'Peñarol':{c1:'#111111',c2:'#f5c400',pat:'solid'},
+ 'Cerro Porteño':{c1:'#f5f5f5',c2:'#c8102e',pat:'band'},
+ 'Real Madrid':{c1:'#12306f',c2:'#c9a227',pat:'solid'},
+ 'Barcelona':{c1:'#f5c400',c2:'#a50044',pat:'hstripes'},
+ 'Manchester City':{c1:'#ffffff',c2:'#12306f',pat:'center'},
+ 'Manchester United':{c1:'#111111',c2:'#da291c',pat:'band'},
+ 'Chelsea':{c1:'#f5c400',c2:'#034694',pat:'solid'},
+ 'Atlético de Madrid':{c1:'#111111',c2:'#cb3524',pat:'solid'},
+ 'Bayern de Munique':{c1:'#f5f5f5',c2:'#dc052d',pat:'band'},
+ 'Milan':{c1:'#f5f5f5',c2:'#111111',pat:'center'},
+ 'Inter de Milão':{c1:'#f5f5f5',c2:'#0b3d91',pat:'sash'},
+ 'Grêmio':{c1:'#f5f5f5',c2:'#1b8ad1',pat:'band'},
+ 'Internacional':{c1:'#f5f5f5',c2:'#d3202b',pat:'center'},
+ 'São Paulo':{c1:'#d3202b',c2:'#111111',pat:'vthick'},
+ 'Santos':{c1:'#111111',c2:'#f5f5f5',pat:'vthick'},
+ 'Vasco':{c1:'#f5f5f5',c2:'#111111',pat:'sash'},
+ 'Botafogo':{c1:'#f5f5f5',c2:'#111111',pat:'solid'},
+ 'Bahia':{c1:'#f5f5f5',c2:'#1b4fa8',pat:'solid'},
+ 'Fortaleza':{c1:'#f5f5f5',c2:'#1b4fa8',pat:'solid'},
+ 'Athletico-PR':{c1:'#f5f5f5',c2:'#d3202b',pat:'solid'},
+ 'Bragantino':{c1:'#d3202b',c2:'#f5f5f5',pat:'band'},
+ 'Racing Club':{c1:'#111111',c2:'#74acdf',pat:'sash'},
+ 'Independiente':{c1:'#f5f5f5',c2:'#d3202b',pat:'solid'},
+ 'Estudiantes':{c1:'#111111',c2:'#d3202b',pat:'band'},
+ 'Colo-Colo':{c1:'#101827',c2:'#f5f5f5',pat:'solid'},
+ 'Olimpia':{c1:'#111111',c2:'#f5f5f5',pat:'sash'},
+ 'LDU Quito':{c1:'#1b3a8f',c2:'#f5f5f5',pat:'solid'},
+ 'Atlético Nacional':{c1:'#f5f5f5',c2:'#0d7a46',pat:'solid'},
+ 'Barcelona SC':{c1:'#111111',c2:'#f5c400',pat:'solid'},
+ 'Paris Saint-Germain':{c1:'#f5f5f5',c2:'#12306f',pat:'center'},
+ 'Liverpool':{c1:'#f5c400',c2:'#d3202b',pat:'solid'},
+ 'Arsenal':{c1:'#12306f',c2:'#e41e26',pat:'solid'},
+ 'Juventus':{c1:'#f5c400',c2:'#111111',pat:'center'},
+ 'Napoli':{c1:'#ffffff',c2:'#12a0d7',pat:'band'},
+ 'Borussia Dortmund':{c1:'#111111',c2:'#fde100',pat:'solid'},
+ 'Benfica':{c1:'#f5f5f5',c2:'#d3202b',pat:'sash'},
+ 'Porto':{c1:'#111111',c2:'#1b4fa8',pat:'solid'},
+ 'Ajax':{c1:'#111111',c2:'#d3202b',pat:'center'},
+ 'Tottenham':{c1:'#12306f',c2:'#f5f5f5',pat:'solid'},
+ 'Atalanta':{c1:'#f5f5f5',c2:'#12306f',pat:'center'},
+ 'Sporting':{c1:'#075b36',c2:'#f5f5f5',pat:'solid'}
+};
 function computeKits(){
   const A=TEAMS[selB],B=TEAMS[selR];
   const kb={c1:A.c1,c2:A.c2,pat:A.pat};let kr={c1:B.c1,c2:B.c2,pat:B.pat};
-  // se as cores forem parecidas, a CPU joga com o uniforme reserva
-  if(cdist(vis(kb),vis(kr))<100)kr={c1:lum(vis(kb))>.55?'#1b2a52':'#f4f4f4',c2:B.c1,pat:'band'};
+  // Se as cores dos titulares forem parecidas, o visitante usa seu reserva personalizado.
+  if(cdist(vis(kb),vis(kr))<100)kr=RESERVE_KITS[B.name]||{c1:lum(vis(kb))>.55?'#1b2a52':'#f4f4f4',c2:B.c1,pat:'band'};
   KIT={b:kb,r:kr,gb:{c1:'#ffe14d',c2:'#ffe14d',pat:'solid'},gr:{c1:'#ff7ad9',c2:'#ff7ad9',pat:'solid'},vb:vis(kb),vr:vis(kr),str:Math.max(.92,Math.min(1.1,1+(B.rt-A.rt)/300)),nb:A.name,nr:selR===selB?B.name+(OL?' (J2)':' (CPU)'):B.name};
   document.getElementById('n1').textContent=KIT.nb;document.getElementById('n2').textContent=KIT.nr;
   document.getElementById('sw1').style.background=swBg(kb);document.getElementById('sw2').style.background=swBg(kr);
@@ -767,6 +823,8 @@ function drawKit(p){
   g.save();g.beginPath();g.arc(p.x,p.y,R,0,7);g.fillStyle=k.c1;g.fill();g.clip();
   g.fillStyle=k.c2;
   if(k.pat==='stripes'){for(let x=-R+4;x<R;x+=8)g.fillRect(p.x+x,p.y-R,4,2*R)}
+  else if(k.pat==='vthick'){for(let x=-R+3;x<R;x+=14)g.fillRect(p.x+x,p.y-R,7,2*R)}
+  else if(k.pat==='hstripes'){for(let y=-R+4;y<R;y+=8)g.fillRect(p.x-R,p.y+y,2*R,4)}
   else if(k.pat==='thin'){for(let x=-R+3;x<R;x+=6)g.fillRect(p.x+x,p.y-R,2,2*R)}
   else if(k.pat==='center')g.fillRect(p.x-2.2,p.y-R,4.4,2*R);
   else if(k.pat==='hoops'){for(let y=-R+3;y<R;y+=6)g.fillRect(p.x-R,p.y+y,2*R,2)}
