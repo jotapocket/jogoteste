@@ -856,13 +856,13 @@ function showTour(){
   if($('tnew'))$('tnew').onclick=()=>{T=null;clearT();showChampHub()};
 }
 // ================= MULTIPLAYER ONLINE 1x1 (WebRTC com sinalização PeerJS) =================
-// Anfitrião (time azul) roda a simulação; o convidado (time vermelho) envia comandos e recebe o estado ~20x/s.
+// Anfitrião (time azul) roda a simulação; o convidado (time vermelho) envia comandos e recebe snapshots 20x/s.
 const RI={ix:0,iy:0,aim:null,kd:false,actN:0,actD:0,swN:0,swD:0};
 const NET={role:null,peer:null,conn:null,code:'',status:'idle',msg:'',oppTeam:null,hostTeam:null,my:null};
 let OLmode=false,snapBuf=[],gIn=0,hostSnapT=0,gAct=0,gSw=0;
 let netInputSeq=0,lastInputSeq=-1,netSnapSeq=0,lastSnapSeq=-1;
-const BASE_INTERP=75,INPUT_RATE=1/60,SNAP_RATE=1/30,NETPFX='fdg27-',CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function interpDelay(){return Math.max(70,Math.min(150,BASE_INTERP+(netJitter||0)*1.35))}
+const BASE_INTERP=95,INPUT_RATE=1/30,SNAP_RATE=1/20,NETPFX='fdg27-',CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function interpDelay(){return Math.max(90,Math.min(170,BASE_INTERP+(netJitter||0)*0.55))}
 // STUN ajuda a descobrir rotas diretas. Para redes restritivas, configure um TURN próprio.
 // Preencha os três campos abaixo com os dados do seu provedor TURN; não use credenciais públicas compartilhadas.
 const TURN_URL='',TURN_USERNAME='',TURN_CREDENTIAL='';
@@ -870,7 +870,7 @@ const ICE_SERVERS=[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.goo
 if(TURN_URL&&TURN_USERNAME&&TURN_CREDENTIAL)ICE_SERVERS.push({urls:TURN_URL,username:TURN_USERNAME,credential:TURN_CREDENTIAL});
 const PEER_OPTIONS={config:{iceServers:ICE_SERVERS,iceCandidatePoolSize:4}};
 const netOK=()=>typeof Peer!=='undefined';
-let netDiag=null,netStatsAt=0,netPingAt=0,netPingSeq=0,netPendingPing=new Map(),netRtt=null,netJitter=null,netLastRtt=null,netCandidate='verificando',netRelay=false,netBytesIn=0,netBytesOut=0,netDropped=0,netReconnectTimer=null,netReconnectAttempts=0;
+let netDiag=null,netStatsAt=0,netRtt=null,netJitter=null,netLastRtt=null,netCandidate='verificando',netRelay=false,netBytesIn=0,netBytesOut=0,netDropped=0,netInputDropped=0,netQueue=0,netReconnectTimer=null,netReconnectAttempts=0;
 function peerOptions(){return JSON.parse(JSON.stringify(PEER_OPTIONS))}
 function setupNetDiag(){
   if(!netDiag){netDiag=document.createElement('div');netDiag.id='fdg-netdiag';netDiag.innerHTML='<button id="fdg-nettoggle">REDE · -- ms</button><div id="fdg-netpanel"><b>Diagnóstico de conexão</b><div id="fdg-netvalues" class="muted">Aguardando dados…</div><div class="muted" style="margin-top:6px">Perda de pacotes: não exposta pelo canal de dados do navegador</div></div>';document.body.appendChild(netDiag);document.getElementById('fdg-nettoggle').onclick=()=>document.getElementById('fdg-netpanel').classList.toggle('open')}
@@ -880,15 +880,14 @@ function updateNetDiag(){
   if(!netDiag)return;
   const r=netRtt==null?'--':Math.round(netRtt),j=netJitter==null?'--':Math.round(netJitter);
   const btn=document.getElementById('fdg-nettoggle');if(btn)btn.textContent='REDE · '+r+' ms';
-  const el=document.getElementById('fdg-netvalues');if(el)el.innerHTML='Ping: <b>'+r+' ms</b><br>Jitter: <b>'+j+' ms</b><br>Interpolação: <b>'+Math.round(interpDelay())+' ms</b><br>Rota ICE: <b>'+netCandidate+'</b><br>Relay: <b>'+(netRelay?'sim':'não / desconhecido')+'</b><br>Snapshots descartados por fila: <b>'+netDropped+'</b><br>Estado: <b>'+(NET.status==='reconnecting'?'reconectando':NET.conn&&NET.conn.open?'conectado':NET.status)+'</b><br>Recebidos: <b>'+Math.round(netBytesIn/1024)+' KB</b><br>Enviados: <b>'+Math.round(netBytesOut/1024)+' KB</b>';
+  const el=document.getElementById('fdg-netvalues');if(el)el.innerHTML='RTT ICE: <b>'+r+' ms</b><br>Variação RTT: <b>'+j+' ms</b><br>Interpolação: <b>'+Math.round(interpDelay())+' ms</b><br>Fila local: <b>'+Math.round(netQueue/1024)+' KB</b><br>Rota ICE: <b>'+netCandidate+'</b><br>Relay: <b>'+(netRelay?'sim':'não / desconhecido')+'</b><br>Snapshots descartados: <b>'+netDropped+'</b><br>Entradas descartadas: <b>'+netInputDropped+'</b><br>Estado: <b>'+(NET.status==='reconnecting'?'reconectando':NET.conn&&NET.conn.open?'conectado':NET.status)+'</b><br>Recebidos: <b>'+Math.round(netBytesIn/1024)+' KB</b><br>Enviados: <b>'+Math.round(netBytesOut/1024)+' KB</b>';
 }
-function resetNetMetrics(){netPingSeq=0;netPendingPing.clear();netRtt=netJitter=netLastRtt=null;netCandidate='verificando';netRelay=false;netBytesIn=netBytesOut=netDropped=0;netStatsAt=netPingAt=0;netReconnectAttempts=0;}
-function sendNetPing(){if(!NET.conn||!NET.conn.open)return;const q=++netPingSeq,at=performance.now();netPendingPing.set(q,at);if(netPendingPing.size>8)netPendingPing.delete(netPendingPing.keys().next().value);netSend({t:'ping',q,at});netPingAt=at}
+function resetNetMetrics(){netRtt=netJitter=netLastRtt=null;netCandidate='verificando';netRelay=false;netBytesIn=netBytesOut=netDropped=netInputDropped=netQueue=0;netStatsAt=0;netReconnectAttempts=0;}
 function refreshNetStats(){
   if(!NET.conn||!NET.conn.open||!NET.conn.peerConnection)return;
   const pc=NET.conn.peerConnection;
-  try{pc.getStats().then(stats=>{let pair=null;stats.forEach(v=>{if(v.type==='candidate-pair'&&v.state==='succeeded'&&(v.selected||v.nominated))pair=v;if(v.type==='local-candidate'&&v.candidateType==='relay')netRelay=true});
-    if(pair){if(typeof pair.currentRoundTripTime==='number'&&netRtt==null)netRtt=pair.currentRoundTripTime*1000;const l=stats.get(pair.localCandidateId),r=stats.get(pair.remoteCandidateId);if(l&&r){netCandidate=(l.candidateType||'?')+' ↔ '+(r.candidateType||'?');netRelay=l.candidateType==='relay'||r.candidateType==='relay'}if(pair.bytesReceived!=null)netBytesIn=pair.bytesReceived;if(pair.bytesSent!=null)netBytesOut=pair.bytesSent}updateNetDiag();}).catch(()=>{});}catch(e){}
+  try{pc.getStats().then(stats=>{let pair=null;stats.forEach(v=>{if(v.type==='candidate-pair'&&v.state==='succeeded'&&(v.selected||v.nominated))pair=v});
+    if(pair){if(typeof pair.currentRoundTripTime==='number'){const sample=pair.currentRoundTripTime*1000;netLastRtt=netRtt;netRtt=netRtt==null?sample:netRtt*.65+sample*.35;if(netLastRtt!=null){const j=Math.abs(sample-netLastRtt);netJitter=netJitter==null?j:netJitter*.7+j*.3}}const l=stats.get(pair.localCandidateId),r=stats.get(pair.remoteCandidateId);if(l&&r){netCandidate=(l.candidateType||'?')+' ↔ '+(r.candidateType||'?');netRelay=l.candidateType==='relay'||r.candidateType==='relay'}if(pair.bytesReceived!=null)netBytesIn=pair.bytesReceived;if(pair.bytesSent!=null)netBytesOut=pair.bytesSent}const dc=NET.conn&&NET.conn.dataChannel;netQueue=dc?dc.bufferedAmount:0;updateNetDiag();}).catch(()=>{});}catch(e){}
 }
 function isH(p){return p===ctrl||p===ctrlR}
 function mine(){return mineSide==='b'?ctrl:ctrlR}
@@ -913,7 +912,7 @@ function humanCtl(me,I,S){
   if(I.act){const mv=(I.ix||I.iy)?[I.ix,I.iy]:[Math.cos(me.fa),Math.sin(me.fa)];doAction(me,mv[0],mv[1],false)}
 }
 // ---------- conexão ----------
-function netSend(m){try{if(NET.conn&&NET.conn.open){const dc=NET.conn.dataChannel;if(dc&&dc.readyState==='open'&&dc.bufferedAmount>32768&&(m.t==='s'||m.t==='i')){if(m.t==='s')netDropped++;return false;}NET.conn.send(m);return true}}catch(e){}return false}
+function netSend(m){try{if(NET.conn&&NET.conn.open){const dc=NET.conn.dataChannel;if(dc&&dc.readyState==='open'){const limit=m.t==='s'?2048:m.t==='i'?2048:Infinity;if(dc.bufferedAmount>limit){if(m.t==='s')netDropped++;else if(m.t==='i')netInputDropped++;netQueue=dc.bufferedAmount;return false;}}NET.conn.send(m);return true}}catch(e){}return false}
 function netClose(){
   clearTimeout(netReconnectTimer);netReconnectTimer=null;
   const was=OL;
@@ -997,8 +996,6 @@ const validTeam=i=>Number.isInteger(i)&&i>=0&&i<TEAMS.length;
 const num=(v,lo,hi)=>Math.max(lo,Math.min(hi,+v||0));
 function onNetData(m){
   if(!m||typeof m!=='object')return;
-  if(m.t==='ping'){netSend({t:'pong',q:m.q,at:m.at});return}
-  if(m.t==='pong'&&Number.isInteger(m.q)&&netPendingPing.has(m.q)){const sent=netPendingPing.get(m.q);netPendingPing.delete(m.q);const sample=performance.now()-sent;netLastRtt=netRtt;netRtt=netRtt==null?sample:netRtt*.7+sample*.3;if(netLastRtt!=null){const j=Math.abs(sample-netLastRtt);netJitter=netJitter==null?j:netJitter*.7+j*.3}updateNetDiag();return}
   if(NET.role==='host'){
     if(m.t==='resume'&&OL&&(state==='play'||state==='end'))netSend({t:'state',s:mkSnap()});
     else if(m.t==='team'&&validTeam(m.i)){NET.oppTeam=m.i;renderOnline();refreshPreview()}
@@ -1015,7 +1012,7 @@ function onNetData(m){
     else if(m.t==='s'&&Array.isArray(m.p)&&m.p.length===22&&(Number.isInteger(m.q)?m.q>lastSnapSeq:true)){
       if(Number.isInteger(m.q))lastSnapSeq=m.q;
       snapBuf.push({at:performance.now(),s:m});
-      if(snapBuf.length>8)snapBuf.splice(0,snapBuf.length-8);
+      if(snapBuf.length>6)snapBuf.splice(0,snapBuf.length-6);
     }
     else if(m.t==='e'&&Array.isArray(m.sc)&&state==='play'){
       score=[m.sc[0]|0,m.sc[1]|0];sb.textContent=score[0];sr.textContent=score[1];state='end';flash='';
@@ -1048,11 +1045,10 @@ function mkSnap(){
   return {t:'s',q:++netSnapSeq,p:pl,b:[r1(ball.x),r1(ball.y)],c:[blue.indexOf(ctrl),ctrlR?red.indexOf(ctrlR):-1],sc:score,tl:Math.round(timeLeft*10)/10,fz:freeze,fl:flash};
 }
 function hostTick(dt){
-  if(performance.now()-netPingAt>1000)sendNetPing();
   if(performance.now()-netStatsAt>2000){netStatsAt=performance.now();refreshNetStats()}
   hostSnapT+=dt;
   if(hostSnapT>=SNAP_RATE){
-    hostSnapT%=SNAP_RATE;
+    hostSnapT=0;
     netSend(mkSnap());
   }
 }
@@ -1083,9 +1079,8 @@ function applySnap(){
   score=L.sc;timeLeft=L.tl;freeze=L.fz;flash=L.fl||'';
 }
 function guestFrame(dt){
-  if(performance.now()-netPingAt>1000)sendNetPing();
   if(performance.now()-netStatsAt>2000){netStatsAt=performance.now();refreshNetStats()}
-  gIn+=dt;if(gIn>=INPUT_RATE){gIn%=INPUT_RATE;sendInput()}
+  gIn+=dt;if(gIn>=INPUT_RATE){gIn=0;sendInput()}
   const S=HS.r;
   if(keys[' ']||mouseL||touchKick){S.charging=true;S.charge=Math.min(1,S.charge+dt*60/50)}else{S.charging=false;S.charge=0}
   applySnap();
