@@ -186,7 +186,7 @@ const VW=960,VH=540,W=1500,H=900,GY=H/2,GH=130,M=40,R=10,K=.55,Q=.65,DUR=240;
 const cam={x:0,y:0},ms={x:VW/2,y:VH/2};let snapCam=true;
 const msg=document.getElementById('msg'),sb=document.getElementById('sb'),sr=document.getElementById('sr'),tm=document.getElementById('tm');
 const keys={};let joy={x:0,y:0},mouseL=false,touchKick=false,actPressed=false,switchP=false,mouseOn=false,aim={x:W/2,y:GY};
-const freshStats=()=>({shots:[0,0],onTarget:[0,0],saves:[0,0],tackles:[0,0],passes:[0,0],possession:[0,0]});let matchStats=freshStats();
+const freshStats=()=>({onTarget:[0,0],saves:[0,0],tackles:[0,0],passes:[0,0],possession:[0,0]});let matchStats=freshStats(),pendingPass=null;
 const HS={b:{charge:0,charging:false},r:{charge:0,charging:false}};let ctrlR=null,mineSide='b',OL=null;
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if((k==='p'||k==='escape')&&!OL&&(state==='play'||state==='paused')){e.preventDefault();togglePause();return}if(!keys[k]){if(k==='shift'||k==='e')actPressed=true;if(k==='q')switchP=true}keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
@@ -212,7 +212,7 @@ function togglePause(){
 }
 document.getElementById('pauseBtn').addEventListener('click',togglePause);
 function reset(){
-  ball={x:W/2,y:GY,vx:0,vy:0,owner:null,lockP:null,free:0,target:null,tt:0,shot:null};
+  pendingPass=null;ball={x:W/2,y:GY,vx:0,vy:0,owner:null,lockP:null,free:0,target:null,tt:0};
   blue=mk('b');red=mk('r');ctrl=blue[9];ctrlR=OL?red[9]:null;freeze=60;HS.b.charge=0;HS.b.charging=false;HS.r.charge=0;HS.r.charging=false;snapCam=true;TS.b.combo=TS.r.combo=null;TS.b.ov=TS.r.ov=0;
 }
 function start(){OL=null;mineSide='b';document.body.classList.remove('in-menu');const sd=document.getElementById('selD');if(sd)lvl=+sd.value;computeKits();score=[0,0];timeLeft=curDur;matchStats=freshStats();sb.textContent=0;sr.textContent=0;reset();state='play';msg.style.display='none';last=performance.now();acc=0;setPauseButton()}
@@ -223,13 +223,8 @@ function goTo(p,tx,ty,sp){const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy);if(d<4)r
 function kick(p,tx,ty,pow){
   const dx=tx-ball.x,dy=ty-ball.y,l=Math.hypot(dx,dy)||1;
   ball.vx=dx/l*pow+p.vx*.3;ball.vy=dy/l*pow+p.vy*.3;
-  ball.owner=null;ball.lockP=p;ball.free=22;p.cool=18;ball.target=null;ball.shot=null;
-  if(!OL&&p.role!=='g'){const side=p.team==='b'?0:1,goalX=p.team==='b'?W-M:M,attacking=p.team==='b'?tx>p.x:tx<p.x;
-    if(attacking&&Math.abs(tx-goalX)<(W-2*M)*.58&&Math.abs(ty-GY)<GH*.82){
-      matchStats.shots[side]++;const vx=ball.vx,vy=ball.vy,projected=Math.abs(vx)>.01?ball.y+vy/vx*(goalX-ball.x):Infinity,on=projected>GY-GH/2&&projected<GY+GH/2;
-      if(on)matchStats.onTarget[side]++;ball.shot={team:p.team,onTarget:on};
-    }
-  }
+  ball.owner=null;ball.lockP=p;ball.free=22;p.cool=18;ball.target=null;
+  if(!OL)pendingPass={team:p.team,player:p};
 }
 // ação: com a bola = drible; sem a bola = bote (na direção dada)
 function doAction(p,dx,dy,assist){
@@ -278,7 +273,6 @@ function bestPass(p,t,opp,dir){
   return best;
 }
 function passTo(p,q,L){
-  if(!OL)matchStats.passes[p.team==='b'?0:1]++;
   const d=Math.hypot(L.x-ball.x,L.y-ball.y);
   kick(p,L.x,L.y,Math.min(13,5.5+.0125*d/K));
   ball.target=q;ball.tt=100;
@@ -504,7 +498,7 @@ function ballHit(all){
     let dx=ball.x-p.x,dy=ball.y-p.y,d=Math.hypot(dx,dy);
     const rr=R+6;
     if(d>=rr)continue;
-    if(ball.shot){if(p.role==='g'&&p.team!==ball.shot.team&&!OL)matchStats.saves[p.team==='b'?0:1]++;ball.shot=null}
+    if(p.role==='g'&&!OL){const defending=p.team==='b'?0:1,attacking=p.team==='b'?1:0;matchStats.saves[defending]++;matchStats.onTarget[attacking]++;}
     if(d<.01){dx=ball.vx||1;dy=ball.vy;d=Math.hypot(dx,dy)||1}
     const nx=dx/d,ny=dy/d,vn=(ball.vx-p.vx)*nx+(ball.vy-p.vy)*ny;
     ball.x=p.x+nx*(rr+.3);ball.y=p.y+ny*(rr+.3);
@@ -512,6 +506,7 @@ function ballHit(all){
   }
 }
 function goal(who){
+  if(!OL)matchStats.onTarget[who]++;
   score[who]++;sb.textContent=score[0];sr.textContent=score[1];
   flash=who===0?'GOOOL!':KIT.nr+' marcou';
   setTimeout(()=>{flash=''},1600);
@@ -559,7 +554,7 @@ function step(){
         if(p.role==='g'||(p===ball.lockP&&ball.free>0))continue;
         const d=dist(p,ball);if(d<bd){bd=d;best=p}
       }
-      if(best){ball.owner=best;ball.target=null;if(!isH(best))best.dg=Math.max(best.dg,(best.team==='r'?LV[lvl]:LV[0]).hold)}
+      if(best){ball.owner=best;ball.target=null;if(!OL&&pendingPass){if(best.team===pendingPass.team&&best!==pendingPass.player)matchStats.passes[best.team==='b'?0:1]++;pendingPass=null}if(!isH(best))best.dg=Math.max(best.dg,(best.team==='r'?LV[lvl]:LV[0]).hold)}
     }else{
       for(const p of all){
         const dx=ball.x-p.x,dy=ball.y-p.y,d=Math.hypot(dx,dy);
@@ -583,7 +578,7 @@ function step(){
   if(ball.x>W-M){if(inGoalY&&ball.x>W-M+6){goal(0);return}if(!inGoalY){ball.x=W-M;ball.vx=-Math.abs(ball.vx)*.8}}
   if(ball.x<M-6){ball.x=M-6;ball.vx=Math.abs(ball.vx)*.4}
   if(ball.x>W-M+6){ball.x=W-M+6;ball.vx=-Math.abs(ball.vx)*.4}
-  if(!OL){let poss=ball.owner;if(!poss){let near=null,nd=42;for(const p of all){if(p.role==='g')continue;const d=dist(p,ball);if(d<nd){nd=d;near=p}}poss=near}if(poss)matchStats.possession[poss.team==='b'?0:1]+=1/60}
+  if(!OL&&ball.owner)matchStats.possession[ball.owner.team==='b'?0:1]+=1/60
 }
 function updCam(){
   const c=mine()||ctrl,fx=c.x*.6+ball.x*.4,fy=c.y*.6+ball.y*.4;
@@ -898,7 +893,7 @@ function showTourSetup(k){
 }
 function statsHTML(){
   const a=matchStats.possession[0],b=matchStats.possession[1],total=a+b,pa=total?Math.round(a/total*100):50,pb=100-pa;
-  const rows=[['Posse de bola',pa+'%',pb+'%'],['Finalizações',matchStats.shots[0],matchStats.shots[1]],['No alvo',matchStats.onTarget[0],matchStats.onTarget[1]],['Defesas do goleiro',matchStats.saves[0],matchStats.saves[1]],['Desarmes',matchStats.tackles[0],matchStats.tackles[1]],['Passes',matchStats.passes[0],matchStats.passes[1]]];
+  const rows=[['Posse de bola',pa+'%',pb+'%'],['Finalizações no alvo',matchStats.onTarget[0],matchStats.onTarget[1]],['Defesas',matchStats.saves[0],matchStats.saves[1]],['Desarmes',matchStats.tackles[0],matchStats.tackles[1]],['Passes certos',matchStats.passes[0],matchStats.passes[1]]];
   return '<div class="stats-wrap"><h3>Estatísticas da partida</h3><table class="stats-table"><tr><th>'+KIT.nb+'</th><th>ESTATÍSTICA</th><th>'+KIT.nr+'</th></tr>'+rows.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[2]+'</td></tr>').join('')+'</table></div>';
 }
 function endScreen(r){
