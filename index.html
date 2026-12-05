@@ -232,7 +232,8 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none;filter:none}
 .pes-center small{font-size:11px;color:#c2ccda;letter-spacing:.12em}
 @media(max-width:760px){.pes-team-select{grid-template-columns:1fr;gap:12px}.pes-center{order:-1;flex-direction:row;min-height:90px}.pes-center img{width:min(34vw,150px);max-height:65px}.pes-center strong{font-size:18px}.pes-side{min-height:360px}.pes-crest .crest{width:115px;height:135px}}
 
-.champ-tactics{margin:18px 0 16px;padding:16px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.035)}.champ-tactics h3{margin:0 0 12px}.champ-tactics .setup-grid{margin-bottom:8px}.champ-tactics label{display:flex;flex-direction:column;gap:7px;color:#b9c4d3;font-size:12px}.champ-tactics select{width:100%;min-width:0}</style>
+.champ-tactics{margin:18px 0 16px;padding:16px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.035)}.champ-tactics h3{margin:0 0 12px}.champ-tactics .setup-grid{margin-bottom:8px}.champ-tactics label{display:flex;flex-direction:column;gap:7px;color:#b9c4d3;font-size:12px}.champ-tactics select{width:100%;min-width:0}.ol-net-settings{margin-bottom:14px}.ol-net-settings label{display:block;margin:8px 0;color:#b9c4d3;font-size:12px}.ol-net-settings select,.ol-net-settings input{display:block;width:100%;margin-top:5px}.ol-turn-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ol-turn-fields small{grid-column:1/-1;color:#9aabc1}@media(max-width:650px){.ol-turn-fields{grid-template-columns:1fr}}
+</style>
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -1284,13 +1285,24 @@ const BASE_INTERP=95,INPUT_RATE=1/30,SNAP_RATE=1/20,NETPFX='fdg27-',CODECHARS='A
 function interpDelay(){return Math.max(90,Math.min(170,BASE_INTERP+(netJitter||0)*0.55))}
 // STUN ajuda a descobrir rotas diretas. Para redes restritivas, configure um TURN próprio.
 // Preencha os três campos abaixo com os dados do seu provedor TURN; não use credenciais públicas compartilhadas.
-const TURN_URL='',TURN_USERNAME='',TURN_CREDENTIAL='';
+const TURN_URL='turn:global.relay.metered.ca:80',TURN_USERNAME='555e32561dcf749fd665090d',TURN_CREDENTIAL='bKddFs5967HK0ne9';
 const ICE_SERVERS=[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
 if(TURN_URL&&TURN_USERNAME&&TURN_CREDENTIAL)ICE_SERVERS.push({urls:TURN_URL,username:TURN_USERNAME,credential:TURN_CREDENTIAL});
 const PEER_OPTIONS={config:{iceServers:ICE_SERVERS,iceCandidatePoolSize:4}};
 const netOK=()=>typeof Peer!=='undefined';
-let netDiag=null,netStatsAt=0,netRtt=null,netJitter=null,netLastRtt=null,netCandidate='verificando',netRelay=false,netBytesIn=0,netBytesOut=0,netDropped=0,netInputDropped=0,netQueue=0,netReconnectTimer=null,netReconnectAttempts=0;
-function peerOptions(){return JSON.parse(JSON.stringify(PEER_OPTIONS))}
+let netDiag=null,netStatsAt=0,netRtt=null,netJitter=null,netLastRtt=null,netCandidate='verificando',netRelay=false,netMode='direct',netTurn={url:'',username:'',credential:''},netPing=null,netPingSent=0,netPingSeq=0,netPingSamples=[],netBytesIn=0,netBytesOut=0,netDropped=0,netInputDropped=0,netQueue=0,netReconnectTimer=null,netReconnectAttempts=0;
+function peerOptions(){
+  const config={iceServers:[...ICE_SERVERS]};
+  if(netMode==='relay'){
+    if(!netTurn.url||!netTurn.username||!netTurn.credential)throw new Error('Para testar relay, preencha URL TURN, usuário e senha.');
+    config.iceServers.push({urls:netTurn.url,username:netTurn.username,credential:netTurn.credential});
+    config.iceTransportPolicy='relay';
+  }
+  return {config:{...config,iceCandidatePoolSize:4}};
+}
+function readNetSettings(){const mode=document.getElementById('olNetMode');netMode=mode?mode.value:'direct';netTurn={url:(document.getElementById('olTurnUrl')||{}).value||'',username:(document.getElementById('olTurnUser')||{}).value||'',credential:(document.getElementById('olTurnPass')||{}).value||''};}
+function netSettingsHTML(){return '<div class="ol-card ol-net-settings"><h3>Teste de conexão</h3><label>Rota<select id="olNetMode"><option value="direct"'+(netMode==='direct'?' selected':'')+'>Direta (STUN)</option><option value="relay"'+(netMode==='relay'?' selected':'')+'>Forçada por TURN (relay)</option></select></label><div class="ol-turn-fields"><label>URL TURN<input id="olTurnUrl" placeholder="turn:servidor:3478"></label><label>Usuário TURN<input id="olTurnUser" autocomplete="off"></label><label>Senha TURN<input id="olTurnPass" type="password" autocomplete="new-password"></label><small>Use as credenciais fornecidas pelo seu serviço TURN. Elas ficam apenas nesta página e não são enviadas ao projeto.</small></div></div>'}
+
 function setupNetDiag(){
   if(!netDiag){netDiag=document.createElement('div');netDiag.id='fdg-netdiag';netDiag.innerHTML='<button id="fdg-nettoggle">REDE · -- ms</button><div id="fdg-netpanel"><b>Diagnóstico de conexão</b><div id="fdg-netvalues" class="muted">Aguardando dados…</div><div class="muted" style="margin-top:6px">Perda de pacotes: não exposta pelo canal de dados do navegador</div></div>';document.body.appendChild(netDiag);document.getElementById('fdg-nettoggle').onclick=()=>document.getElementById('fdg-netpanel').classList.toggle('open')}
   netDiag.style.display=OL?'block':'none';updateNetDiag();
@@ -1299,14 +1311,15 @@ function updateNetDiag(){
   if(!netDiag)return;
   const r=netRtt==null?'--':Math.round(netRtt),j=netJitter==null?'--':Math.round(netJitter);
   const btn=document.getElementById('fdg-nettoggle');if(btn)btn.textContent='REDE · '+r+' ms';
-  const el=document.getElementById('fdg-netvalues');if(el)el.innerHTML='RTT ICE: <b>'+r+' ms</b><br>Variação RTT: <b>'+j+' ms</b><br>Interpolação: <b>'+Math.round(interpDelay())+' ms</b><br>Fila local: <b>'+Math.round(netQueue/1024)+' KB</b><br>Rota ICE: <b>'+netCandidate+'</b><br>Relay: <b>'+(netRelay?'sim':'não / desconhecido')+'</b><br>Snapshots descartados: <b>'+netDropped+'</b><br>Entradas descartadas: <b>'+netInputDropped+'</b><br>Estado: <b>'+(NET.status==='reconnecting'?'reconectando':NET.conn&&NET.conn.open?'conectado':NET.status)+'</b><br>Recebidos: <b>'+Math.round(netBytesIn/1024)+' KB</b><br>Enviados: <b>'+Math.round(netBytesOut/1024)+' KB</b>';
+  const el=document.getElementById('fdg-netvalues');if(el)el.innerHTML='RTT ICE: <b>'+r+' ms</b><br>Jitter ICE estimado: <b>'+j+' ms</b><br>Ping de aplicação: <b>'+(netPing==null?'--':Math.round(netPing)+' ms')+'</b><br>Modo solicitado: <b>'+(netMode==='relay'?'TURN forçado':'direto')+'</b><br>Interpolação: <b>'+Math.round(interpDelay())+' ms</b><br>Fila local: <b>'+Math.round(netQueue/1024)+' KB</b><br>Rota ICE: <b>'+netCandidate+'</b><br>Relay: <b>'+(netRelay?'sim':'não / desconhecido')+'</b><br>Snapshots descartados: <b>'+netDropped+'</b><br>Entradas descartadas: <b>'+netInputDropped+'</b><br>Estado: <b>'+(NET.status==='reconnecting'?'reconectando':NET.conn&&NET.conn.open?'conectado':NET.status)+'</b><br>Recebidos: <b>'+Math.round(netBytesIn/1024)+' KB</b><br>Enviados: <b>'+Math.round(netBytesOut/1024)+' KB</b>';
 }
-function resetNetMetrics(){netRtt=netJitter=netLastRtt=null;netCandidate='verificando';netRelay=false;netBytesIn=netBytesOut=netDropped=netInputDropped=netQueue=0;netStatsAt=0;netReconnectAttempts=0;}
+function resetNetMetrics(){netRtt=netJitter=netLastRtt=null;netCandidate='verificando';netRelay=false;netPing=null;netPingSamples=[];netBytesIn=netBytesOut=netDropped=netInputDropped=netQueue=0;netStatsAt=0;netReconnectAttempts=0;}
 function refreshNetStats(){
+  if(NET.conn&&NET.conn.open&&Date.now()-netPingSent>1800){netPingSeq++;netPingSent=performance.now();netSend({t:'np',id:netPingSeq,ts:netPingSent})}
   if(!NET.conn||!NET.conn.open||!NET.conn.peerConnection)return;
   const pc=NET.conn.peerConnection;
   try{pc.getStats().then(stats=>{let pair=null;stats.forEach(v=>{if(v.type==='candidate-pair'&&v.state==='succeeded'&&(v.selected||v.nominated))pair=v});
-    if(pair){if(typeof pair.currentRoundTripTime==='number'){const sample=pair.currentRoundTripTime*1000;netLastRtt=netRtt;netRtt=netRtt==null?sample:netRtt*.65+sample*.35;if(netLastRtt!=null){const j=Math.abs(sample-netLastRtt);netJitter=netJitter==null?j:netJitter*.7+j*.3}}const l=stats.get(pair.localCandidateId),r=stats.get(pair.remoteCandidateId);if(l&&r){netCandidate=(l.candidateType||'?')+' ↔ '+(r.candidateType||'?');netRelay=l.candidateType==='relay'||r.candidateType==='relay'}if(pair.bytesReceived!=null)netBytesIn=pair.bytesReceived;if(pair.bytesSent!=null)netBytesOut=pair.bytesSent}const dc=NET.conn&&NET.conn.dataChannel;netQueue=dc?dc.bufferedAmount:0;updateNetDiag();}).catch(()=>{});}catch(e){}
+    if(pair){if(typeof pair.currentRoundTripTime==='number'){const sample=pair.currentRoundTripTime*1000;netLastRtt=netRtt;netRtt=netRtt==null?sample:netRtt*.65+sample*.35;if(netLastRtt!=null){const j=Math.abs(sample-netLastRtt);netJitter=netJitter==null?j:netJitter*.7+j*.3}}const l=stats.get(pair.localCandidateId),r=stats.get(pair.remoteCandidateId);if(l&&r){netCandidate=(l.candidateType||'?')+' ↔ '+(r.candidateType||'?');netRelay=l.candidateType==='relay'||r.candidateType==='relay';if(netMode==='relay'&&!netRelay)netCandidate+=' (ERRO: sem relay)'}if(pair.bytesReceived!=null)netBytesIn=pair.bytesReceived;if(pair.bytesSent!=null)netBytesOut=pair.bytesSent}const dc=NET.conn&&NET.conn.dataChannel;netQueue=dc?dc.bufferedAmount:0;updateNetDiag();}).catch(()=>{});}catch(e){}
 }
 function isH(p){return p===ctrl||p===ctrlR}
 function mine(){return mineSide==='b'?ctrl:ctrlR}
@@ -1414,6 +1427,8 @@ function netLost(){
 const validTeam=i=>Number.isInteger(i)&&i>=0&&i<TEAMS.length;
 const num=(v,lo,hi)=>Math.max(lo,Math.min(hi,+v||0));
 function onNetData(m){
+  if(m&&m.t==='np'){netSend({t:'nr',id:m.id,ts:m.ts});return}
+  if(m&&m.t==='nr'&&m.id===netPingSeq){const sample=performance.now()-netPingSent;netPingSamples.push(sample);if(netPingSamples.length>9)netPingSamples.shift();netPing=netPingSamples.reduce((a,b)=>a+b,0)/netPingSamples.length;updateNetDiag();return}
   if(!m||typeof m!=='object')return;
   if(NET.role==='host'){
     if(m.t==='resume'&&OL&&(state==='play'||state==='end'))netSend({t:'state',s:mkSnap()});
@@ -1533,7 +1548,7 @@ function renderOnline(){
   let h;
   if(!netOK()){h='<p class="ol-err">Não foi possível carregar o módulo de conexão (PeerJS). Verifique sua internet e recarregue a página.</p>'}
   else if(N.status==='idle'||N.status==='err'){
-    h=err+'<div class="ol-grid"><div class="ol-card"><h3>Criar sala</h3><p>Você é o anfitrião e joga de azul. Mande o código para o seu amigo e mantenha esta aba aberta.</p><button id="olHost">Criar sala</button></div><div class="ol-card"><h3>Entrar em uma sala</h3><p>Digite o código que o anfitrião te passou. Você joga de vermelho.</p><div class="row"><input id="olCode" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false"><button id="olJoin">Entrar</button></div></div></div>';
+    h=err+netSettingsHTML()+'<div class="ol-grid"><div class="ol-card"><h3>Criar sala</h3><p>Você é o anfitrião e joga de azul. Mande o código para o seu amigo e mantenha esta aba aberta.</p><button id="olHost">Criar sala</button></div><div class="ol-card"><h3>Entrar em uma sala</h3><p>Digite o código que o anfitrião te passou. Você joga de vermelho.</p><div class="row"><input id="olCode" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false"><button id="olJoin">Entrar</button></div></div></div>';
   }else if(N.role==='host'&&N.status==='wait'){
     h=err+'<div class="ol-card"><h3>Sala criada</h3>'+(N.code?'<div class="ol-code" id="olShow"></div>':'')+'<div class="ol-status"><i class="ol-dot w"></i>'+(N.code?'Aguardando o adversário entrar…':'Criando sala…')+'</div><button class="secondary" id="olCancel">Cancelar sala</button></div>';
   }else if(N.role==='host'){
@@ -1545,9 +1560,10 @@ function renderOnline(){
   const el=id=>document.getElementById(id);
   if(el('olShow'))el('olShow').textContent=N.code;
   const e=box.querySelector('.ol-err');if(e&&N.msg)e.textContent=N.msg;
-  if(el('olHost'))el('olHost').onclick=netHost;
-  if(el('olJoin'))el('olJoin').onclick=()=>netJoin(el('olCode').value);
-  if(el('olCode'))el('olCode').onkeydown=ev=>{if(ev.key==='Enter')netJoin(el('olCode').value)};
+  if(el('olNetMode'))el('olNetMode').onchange=()=>{netMode=el('olNetMode').value;renderOnline()};
+  if(el('olHost'))el('olHost').onclick=()=>{readNetSettings();netHost()};
+  if(el('olJoin'))el('olJoin').onclick=()=>{readNetSettings();netJoin(el('olCode').value)};
+  if(el('olCode'))el('olCode').onkeydown=ev=>{if(ev.key==='Enter'){readNetSettings();netJoin(el('olCode').value)}};
   if(el('olCancel'))el('olCancel').onclick=()=>{netClose();renderOnline();refreshPreview()};
   if(el('olStart'))el('olStart').onclick=hostStart;
 }
