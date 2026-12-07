@@ -1277,11 +1277,17 @@ function showTour(){
 // ================= MULTIPLAYER ONLINE 1x1 (WebRTC com sinalização PeerJS) =================
 // Anfitrião (time azul) roda a simulação; o convidado (time vermelho) envia comandos e recebe snapshots 20x/s.
 const RI={ix:0,iy:0,aim:null,kd:false,actN:0,actD:0,swN:0,swD:0};
-const NET={role:null,peer:null,conn:null,code:'',status:'idle',msg:'',oppTeam:null,hostTeam:null,my:null};
+const NET={role:null,peer:null,conn:null,code:'',status:'idle',msg:'',oppTeam:null,hostTeam:null,my:null,rtCh:null,rtPeer:false};
 let OLmode=false,snapBuf=[],gIn=0,hostSnapT=0,gAct=0,gSw=0;
 let netInputSeq=0,lastInputSeq=-1,netSnapSeq=0,lastSnapSeq=-1;
-const BASE_INTERP=95,INPUT_RATE=1/30,SNAP_RATE=1/20,NETPFX='fdg27-',CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function interpDelay(){return Math.max(90,Math.min(170,BASE_INTERP+(netJitter||0)*0.55))}
+// Taxas: snapshots e entradas a 60 Hz (pacotes binários pequenos, ~273 e 16 bytes).
+const INPUT_RATE=1/60,SNAP_RATE=1/60,SNAP_MS=1000/60,NETPFX='fdg27-',CODECHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// Canal em tempo real: RTCDataChannel próprio, sem ordem e sem retransmissão (como UDP). O canal do PeerJS fica só para mensagens de controle.
+const RT_LABEL='fdg-rt',RT_ID=7,RT_MAXQ=820; // ~3 snapshots: acima disso descartamos em vez de represar (fila grande = pacotes velhos = ping alto)
+// Relógio do anfitrião: clkOff = menor (chegada - ts) observado; snapJit = pico de variação de chegada.
+let clkOff=null,snapJit=0,snapIvl=SNAP_MS,snapPrevTs=null,snapHold=0;
+// Atraso de interpolação: ~2 snapshots + margem proporcional ao jitter medido (mínimo 50 ms, máximo 150 ms).
+function interpDelay(){return Math.max(50,Math.min(150,2*Math.max(SNAP_MS,snapIvl)+1.3*snapJit))}
 // STUN ajuda a descobrir rotas diretas. Para redes restritivas, configure um TURN próprio.
 // Preencha os três campos abaixo com os dados do seu provedor TURN; não use credenciais públicas compartilhadas.
 const TURN_URL='',TURN_USERNAME='',TURN_CREDENTIAL='';
@@ -1299,14 +1305,14 @@ function updateNetDiag(){
   if(!netDiag)return;
   const r=netRtt==null?'--':Math.round(netRtt),j=netJitter==null?'--':Math.round(netJitter);
   const btn=document.getElementById('fdg-nettoggle');if(btn)btn.textContent='REDE · '+r+' ms';
-  const el=document.getElementById('fdg-netvalues');if(el)el.innerHTML='RTT ICE: <b>'+r+' ms</b><br>Variação RTT: <b>'+j+' ms</b><br>Interpolação: <b>'+Math.round(interpDelay())+' ms</b><br>Fila local: <b>'+Math.round(netQueue/1024)+' KB</b><br>Rota ICE: <b>'+netCandidate+'</b><br>Relay: <b>'+(netRelay?'sim':'não / desconhecido')+'</b><br>Snapshots descartados: <b>'+netDropped+'</b><br>Entradas descartadas: <b>'+netInputDropped+'</b><br>Estado: <b>'+(NET.status==='reconnecting'?'reconectando':NET.conn&&NET.conn.open?'conectado':NET.status)+'</b><br>Recebidos: <b>'+Math.round(netBytesIn/1024)+' KB</b><br>Enviados: <b>'+Math.round(netBytesOut/1024)+' KB</b>';
+  const el=document.getElementById('fdg-netvalues');if(el)el.innerHTML='RTT ICE: <b>'+r+' ms</b><br>Variação RTT: <b>'+j+' ms</b><br>Interpolação: <b>'+Math.round(interpDelay())+' ms</b><br>Fila local: <b>'+Math.round(netQueue/1024)+' KB</b><br>Canal: <b>'+(rtUsable()?'tempo real (sem retransmissão)':'compatível (fallback)')+'</b><br>Erro da previsão: <b>'+Math.round(PRED.err)+' px</b><br>Rota ICE: <b>'+netCandidate+'</b><br>Relay: <b>'+(netRelay?'sim':'não / desconhecido')+'</b><br>Snapshots descartados: <b>'+netDropped+'</b><br>Entradas descartadas: <b>'+netInputDropped+'</b><br>Estado: <b>'+(NET.status==='reconnecting'?'reconectando':NET.conn&&NET.conn.open?'conectado':NET.status)+'</b><br>Recebidos: <b>'+Math.round(netBytesIn/1024)+' KB</b><br>Enviados: <b>'+Math.round(netBytesOut/1024)+' KB</b>';
 }
 function resetNetMetrics(){netRtt=netJitter=netLastRtt=null;netCandidate='verificando';netRelay=false;netBytesIn=netBytesOut=netDropped=netInputDropped=netQueue=0;netStatsAt=0;netReconnectAttempts=0;}
 function refreshNetStats(){
   if(!NET.conn||!NET.conn.open||!NET.conn.peerConnection)return;
   const pc=NET.conn.peerConnection;
   try{pc.getStats().then(stats=>{let pair=null;stats.forEach(v=>{if(v.type==='candidate-pair'&&v.state==='succeeded'&&(v.selected||v.nominated))pair=v});
-    if(pair){if(typeof pair.currentRoundTripTime==='number'){const sample=pair.currentRoundTripTime*1000;netLastRtt=netRtt;netRtt=netRtt==null?sample:netRtt*.65+sample*.35;if(netLastRtt!=null){const j=Math.abs(sample-netLastRtt);netJitter=netJitter==null?j:netJitter*.7+j*.3}}const l=stats.get(pair.localCandidateId),r=stats.get(pair.remoteCandidateId);if(l&&r){netCandidate=(l.candidateType||'?')+' ↔ '+(r.candidateType||'?');netRelay=l.candidateType==='relay'||r.candidateType==='relay'}if(pair.bytesReceived!=null)netBytesIn=pair.bytesReceived;if(pair.bytesSent!=null)netBytesOut=pair.bytesSent}const dc=NET.conn&&NET.conn.dataChannel;netQueue=dc?dc.bufferedAmount:0;updateNetDiag();}).catch(()=>{});}catch(e){}
+    if(pair){if(typeof pair.currentRoundTripTime==='number'){const sample=pair.currentRoundTripTime*1000;netLastRtt=netRtt;netRtt=netRtt==null?sample:netRtt*.65+sample*.35;if(netLastRtt!=null){const j=Math.abs(sample-netLastRtt);netJitter=netJitter==null?j:netJitter*.7+j*.3}}const l=stats.get(pair.localCandidateId),r=stats.get(pair.remoteCandidateId);if(l&&r){netCandidate=(l.candidateType||'?')+' ↔ '+(r.candidateType||'?');netRelay=l.candidateType==='relay'||r.candidateType==='relay'}if(pair.bytesReceived!=null)netBytesIn=pair.bytesReceived;if(pair.bytesSent!=null)netBytesOut=pair.bytesSent}const dc=NET.rtCh||(NET.conn&&NET.conn.dataChannel);netQueue=dc?dc.bufferedAmount:0;updateNetDiag();}).catch(()=>{});}catch(e){}
 }
 function isH(p){return p===ctrl||p===ctrlR}
 function mine(){return mineSide==='b'?ctrl:ctrlR}
@@ -1335,6 +1341,7 @@ function netSend(m){try{if(NET.conn&&NET.conn.open){const dc=NET.conn.dataChanne
 function netClose(){
   clearTimeout(netReconnectTimer);netReconnectTimer=null;
   const was=OL;
+  rtDrop();
   try{if(NET.conn)NET.conn.close()}catch(e){}
   try{if(NET.peer)NET.peer.destroy()}catch(e){}
   if(NET.my!=null){selB=NET.my}
@@ -1345,7 +1352,7 @@ function leaveSetup(){netClose();OLmode=false;showMenu()}
 function attach(c){
   NET.conn=c;
   const onOpen=()=>{
-    NET.status='conn';NET.msg='';
+    NET.status='conn';NET.msg='';rtSetup(c);
     if(NET.role==='guest'){netSend({t:'team',i:selB});if(OL&&(state==='play'||state==='end'))netSend({t:'resume'});}else{netSend({t:'host',i:selB});if(OL&&(state==='play'||state==='end'))netSend({t:'resume'});}
     renderOnline();
   };
@@ -1382,7 +1389,7 @@ function netJoin(raw){
   const peer=new Peer(undefined,peerOptions());NET.peer=peer;
   peer.on('open',()=>{
     if(NET.peer!==peer)return;
-    const c=peer.connect(NETPFX+code,{reliable:false});
+    const c=peer.connect(NETPFX+code,{reliable:true});
     attach(c);
     setTimeout(()=>{if(NET.peer===peer&&NET.status==='wait'){NET.status='err';NET.msg='Não consegui entrar nessa sala. Confira o código.';try{c.close()}catch(e){}renderOnline()}},10000);
   });
@@ -1397,12 +1404,12 @@ function retryGuestConnection(){
   NET.status='reconnecting';NET.msg='Reconectando ('+netReconnectAttempts+'/8)…';updateNetDiag();
   netReconnectTimer=setTimeout(()=>{
     if(NET.role!=='guest'||!NET.peer)return;
-    try{const c=NET.peer.connect(NETPFX+NET.code,{reliable:false});attach(c);}
+    try{const c=NET.peer.connect(NETPFX+NET.code,{reliable:true});attach(c);}
     catch(e){retryGuestConnection()}
   },Math.min(5000,900*netReconnectAttempts));
 }
 function netLost(){
-  const role=NET.role;if(!role||NET.status==='idle')return;NET.conn=null;
+  const role=NET.role;if(!role||NET.status==='idle')return;NET.conn=null;rtDrop();
   if(OL&&(state==='play'||state==='end')){
     NET.status='reconnecting';NET.msg='Conexão interrompida; tentando recuperar…';
     if(role==='guest')retryGuestConnection();else updateNetDiag();return;
@@ -1415,6 +1422,7 @@ const validTeam=i=>Number.isInteger(i)&&i>=0&&i<TEAMS.length;
 const num=(v,lo,hi)=>Math.max(lo,Math.min(hi,+v||0));
 function onNetData(m){
   if(!m||typeof m!=='object')return;
+  if(m.t==='rt'){NET.rtPeer=true;updateNetDiag();return}
   if(NET.role==='host'){
     if(m.t==='resume'&&OL&&(state==='play'||state==='end'))netSend({t:'state',s:mkSnap()});
     else if(m.t==='team'&&validTeam(m.i)){NET.oppTeam=m.i;renderOnline();refreshPreview()}
@@ -1425,13 +1433,12 @@ function onNetData(m){
       RI.kd=!!m.kd;RI.actN=m.an|0;RI.swN=m.sn|0;
     }
   }else if(NET.role==='guest'){
-    if(m.t==='state'&&m.s&&Array.isArray(m.s.p)){snapBuf.length=0;snapBuf.push({at:performance.now(),s:m.s});netReconnectAttempts=0;NET.status='conn';NET.msg='';updateNetDiag();}
+    if(m.t==='state'&&m.s&&Array.isArray(m.s.p)){snapBuf.length=0;lastSnapSeq=(m.s.q|0)-1;snapPush(m.s);netReconnectAttempts=0;NET.status='conn';NET.msg='';updateNetDiag();}
     else if(m.t==='host'&&validTeam(m.i)){NET.hostTeam=m.i;renderOnline();refreshPreview()}
     else if(m.t==='start'&&validTeam(m.b)&&validTeam(m.r))startOnline(m);
     else if(m.t==='s'&&Array.isArray(m.p)&&m.p.length===22&&(Number.isInteger(m.q)?m.q>lastSnapSeq:true)){
       if(Number.isInteger(m.q))lastSnapSeq=m.q;
-      snapBuf.push({at:performance.now(),s:m});
-      if(snapBuf.length>6)snapBuf.splice(0,snapBuf.length-6);
+      snapPush(m);
     }
     else if(m.t==='e'&&Array.isArray(m.sc)&&state==='play'){
       score=[m.sc[0]|0,m.sc[1]|0];sb.textContent=score[0];sr.textContent=score[1];state='end';flash='';
@@ -1447,7 +1454,7 @@ function startOnline(cfg){
   document.body.classList.remove('in-menu');
   computeKits();KIT.str=1;
   score=[0,0];timeLeft=curDur;sb.textContent=0;sr.textContent=0;
-  RI.ix=RI.iy=0;RI.aim=null;RI.kd=false;RI.actN=RI.actD=RI.swN=RI.swD=0;gAct=gSw=0;gIn=hostSnapT=0;snapBuf.length=0;
+  RI.ix=RI.iy=0;RI.aim=null;RI.kd=false;RI.actN=RI.actD=RI.swN=RI.swD=0;gAct=gSw=0;gIn=hostSnapT=0;snapBuf.length=0;clkOff=null;snapJit=0;snapIvl=SNAP_MS;snapPrevTs=null;snapHold=0;predReset();
   netInputSeq=netSnapSeq=0;lastInputSeq=lastSnapSeq=-1;resetNetMetrics();setupNetDiag();
   reset();state='play';msg.style.display='none';last=performance.now();acc=0;setPauseButton();
 }
@@ -1459,53 +1466,244 @@ function hostStart(){
 }
 // ---------- sincronização de estado ----------
 const r1=v=>Math.round(v*10)/10;
+// ---------- codec binário (pacotes pequenos = menos atraso e menos perda) ----------
+const clp=(v,lo,hi)=>v<lo?lo:v>hi?hi:v;
+function WR(n){const b=new ArrayBuffer(n),v=new DataView(b);let o=0;return{b,
+  u8(x){v.setUint8(o++,clp(Math.round(x)||0,0,255))},i8(x){v.setInt8(o++,clp(Math.round(x)||0,-128,127))},
+  u16(x){v.setUint16(o,clp(Math.round(x)||0,0,65535),true);o+=2},i16(x){v.setInt16(o,clp(Math.round(x)||0,-32768,32767),true);o+=2},
+  u32(x){v.setUint32(o,x>>>0,true);o+=4}}}
+function RD(b){const v=new DataView(b);let o=0;return{
+  u8(){return v.getUint8(o++)},i8(){return v.getInt8(o++)},
+  u16(){const x=v.getUint16(o,true);o+=2;return x},i16(){const x=v.getInt16(o,true);o+=2;return x},
+  u32(){const x=v.getUint32(o,true);o+=4;return x}}}
+const SNAP_BYTES=273,INPUT_BYTES=16;
+function encSnap(s){
+  const w=WR(SNAP_BYTES);w.u8(1);w.u32(s.q);w.u32(s.ts);w.u32(s.ak+1);
+  w.u16(s.b[0]*10);w.u16(s.b[1]*10);w.i16(s.bv[0]*100);w.i16(s.bv[1]*100);
+  w.i8(s.c[0]);w.i8(s.c[1]);w.i8(s.o);w.u8(s.sc[0]);w.u8(s.sc[1]);w.u16(s.tl*10);w.u16(s.fz);w.u8(s.fl?(s.fl==='GOOOL!'?1:2):0);
+  for(const p of s.p){w.u16(p[0]*10);w.u16(p[1]*10);w.i16(Math.atan2(Math.sin(p[2]),Math.cos(p[2]))*5000);w.u8(p[3]);w.i16(p[4]*100);w.i16(p[5]*100)}
+  return w.b;
+}
+function decSnap(b){
+  const r=RD(b);r.u8();
+  const q=r.u32(),ts=r.u32(),ak=r.u32()-1,bx=r.u16()/10,by=r.u16()/10,bvx=r.i16()/100,bvy=r.i16()/100,
+        c0=r.i8(),c1=r.i8(),o=r.i8(),s0=r.u8(),s1=r.u8(),tl=r.u16()/10,fz=r.u16(),fc=r.u8();
+  const p=new Array(22);
+  for(let k=0;k<22;k++){const x=r.u16()/10,y=r.u16()/10,fa=r.i16()/5000,f=r.u8(),vx=r.i16()/100,vy=r.i16()/100;p[k]=[x,y,fa,f,vx,vy]}
+  return {t:'s',q,ts,ak,p,b:[bx,by],bv:[bvx,bvy],c:[c0,c1],o,sc:[s0,s1],tl,fz,
+          fl:fc===1?'GOOOL!':fc===2?((typeof KIT!=='undefined'&&KIT&&KIT.nr?KIT.nr:'')+' marcou'):''};
+}
+function encInput(m){
+  const w=WR(INPUT_BYTES);w.u8(2);w.u32(m.q);w.i8(m.ix*100);w.i8(m.iy*100);
+  w.u8((m.kd?1:0)|(m.a?2:0));w.u16(m.a?m.a[0]:0);w.u16(m.a?m.a[1]:0);w.u16(m.an&65535);w.u16(m.sn&65535);
+  return w.b;
+}
+function decInput(b){
+  const r=RD(b);r.u8();const q=r.u32(),ix=r.i8()/100,iy=r.i8()/100,f=r.u8(),ax=r.u16(),ay=r.u16(),an=r.u16(),sn=r.u16();
+  return {t:'i',q,ix,iy,a:(f&2)?[ax,ay]:null,kd:f&1,an,sn};
+}
+
+// ---------- canal em tempo real (sem ordem, sem retransmissão) ----------
+// O RTCDataChannel criado pelo PeerJS é "ordered:false" mas SEM maxRetransmits, ou seja, continua confiável:
+// um pacote perdido é retransmitido e entrega um snapshot velho depois do tempo. Aqui criamos um canal
+// "negociado" (mesmo id nos dois lados, sem sinalização extra) com maxRetransmits:0, igual a UDP.
+function rtUsable(){const ch=NET.rtCh;return !!(ch&&NET.rtPeer&&ch.readyState==='open')}
+function rtDrop(){const ch=NET.rtCh;NET.rtCh=null;NET.rtPeer=false;try{if(ch)ch.close()}catch(e){}}
+function rtSetup(c){
+  // não zera rtPeer: o aviso do outro lado pode chegar antes do nosso onOpen (rtDrop já o zera em desconexões)
+  const old=NET.rtCh;NET.rtCh=null;try{if(old)old.close()}catch(e){}
+  const pc=c&&c.peerConnection;if(!pc||typeof pc.createDataChannel!=='function')return;
+  try{
+    const ch=pc.createDataChannel(RT_LABEL,{ordered:false,maxRetransmits:0,negotiated:true,id:RT_ID});
+    ch.binaryType='arraybuffer';NET.rtCh=ch;
+    ch.onmessage=e=>{if(NET.rtCh===ch)onRtData(e.data)};
+    ch.onclose=()=>{if(NET.rtCh===ch)NET.rtPeer=false};
+    // só usamos o canal quando os DOIS lados avisaram (pelo canal confiável) que o criaram
+    const hello=()=>{if(NET.rtCh===ch)netSend({t:'rt'})};
+    ch.onopen=hello;if(ch.readyState==='open')hello();
+  }catch(e){NET.rtCh=null}
+}
+function rtSend(buf){
+  const ch=NET.rtCh;
+  try{if(!ch||ch.readyState!=='open')return false;if(ch.bufferedAmount>RT_MAXQ){netQueue=ch.bufferedAmount;return false}ch.send(buf);return true}catch(e){return false}
+}
+function onRtData(d){
+  if(!(d instanceof ArrayBuffer)||d.byteLength<1)return;
+  const t=new Uint8Array(d)[0];
+  if(t===1&&d.byteLength===SNAP_BYTES&&NET.role==='guest')onNetData(decSnap(d));
+  else if(t===2&&d.byteLength===INPUT_BYTES&&NET.role==='host')onNetData(decInput(d));
+}
+
+// ---------- anfitrião: envio de snapshots ----------
 function mkSnap(){
-  const pl=[...blue,...red].map(p=>[r1(p.x),r1(p.y),Math.round(p.fa*100)/100,(p.dg>0?1:0)|(p.tk>0?2:0)|(p.stun>0?4:0),r1(p.vx),r1(p.vy)]);
-  return {t:'s',q:++netSnapSeq,p:pl,b:[r1(ball.x),r1(ball.y)],c:[blue.indexOf(ctrl),ctrlR?red.indexOf(ctrlR):-1],sc:score,tl:Math.round(timeLeft*10)/10,fz:freeze,fl:flash};
+  const all=[...blue,...red];
+  const pl=all.map(p=>[r1(p.x),r1(p.y),Math.round(p.fa*1000)/1000,(p.dg>0?1:0)|(p.tk>0?2:0)|(p.stun>0?4:0),Math.round(p.vx*100)/100,Math.round(p.vy*100)/100]);
+  return {t:'s',q:++netSnapSeq,ts:Math.round(performance.now()),ak:lastInputSeq,p:pl,b:[r1(ball.x),r1(ball.y)],bv:[Math.round(ball.vx*100)/100,Math.round(ball.vy*100)/100],
+    c:[blue.indexOf(ctrl),ctrlR?red.indexOf(ctrlR):-1],o:ball.owner?all.indexOf(ball.owner):-1,sc:score,tl:Math.round(timeLeft*10)/10,fz:freeze,fl:flash};
+}
+function sendSnap(){
+  const s=mkSnap();
+  if(rtUsable()){if(!rtSend(encSnap(s))){netDropped++;snapHold=240}} // fila cheia: reduz a taxa por ~4 s
+  else netSend(s); // fallback (canal em tempo real indisponível)
 }
 function hostTick(dt){
   if(performance.now()-netStatsAt>2000){netStatsAt=performance.now();refreshNetStats()}
   hostSnapT+=dt;
-  if(hostSnapT>=SNAP_RATE){
-    hostSnapT=0;
-    netSend(mkSnap());
-  }
+  // taxa adaptativa: 60 Hz normalmente; 30 Hz se o canal estiver congestionado ou no modo de compatibilidade
+  const iv=(rtUsable()&&snapHold<=0)?SNAP_RATE:SNAP_RATE*2;if(snapHold>0)snapHold--;
+  // acumula em vez de zerar: a cadência fica regular (zerar gerava intervalos de 50 e 66 ms alternados = jitter)
+  if(hostSnapT>=iv*.85){hostSnapT=Math.max(0,hostSnapT-iv);sendSnap()}
 }
-function sendInput(){
-  const ix=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0)+joy.x;
-  const iy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0)+joy.y;
-  if(actPressed){gAct++;actPressed=false}
-  if(switchP){gSw++;switchP=false}
-  netSend({t:'i',q:++netInputSeq,ix:Math.round(num(ix,-1,1)*100)/100,iy:Math.round(num(iy,-1,1)*100)/100,a:mouseOn?[Math.round(aim.x),Math.round(aim.y)]:null,kd:(keys[' ']||mouseL||touchKick)?1:0,an:gAct,sn:gSw});
+
+// ---------- convidado: entrada ----------
+function readLocalInput(){
+  const ix=num((keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0)+joy.x,-1,1);
+  const iy=num((keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0)+joy.y,-1,1);
+  return {ix:Math.round(ix*100)/100,iy:Math.round(iy*100)/100,aim:mouseOn?{x:Math.round(aim.x),y:Math.round(aim.y)}:null,kd:!!(keys[' ']||mouseL||touchKick)};
+}
+function sendInput(I){
+  const m={q:++netInputSeq,ix:I.ix,iy:I.iy,a:I.aim?[I.aim.x,I.aim.y]:null,kd:I.kd?1:0,an:gAct,sn:gSw};
+  if(rtUsable()){if(!rtSend(encInput(m)))netInputDropped++}
+  else{m.t='i';netSend(m)}
+}
+
+// ---------- convidado: buffer de snapshots e relógio do anfitrião ----------
+// Interpolamos pelo horário em que o ANFITRIÃO gerou cada snapshot (ts), não pelo horário de chegada.
+// Assim o jitter da rede deixa de virar tremida na tela e o atraso de interpolação pode ser bem menor.
+function snapPush(s){
+  const now=performance.now();
+  if(typeof s.ts!=='number')s.ts=now-(clkOff||0);
+  const d=now-s.ts;
+  if(clkOff==null||d<clkOff)clkOff=d;else clkOff+=(d-clkOff)*.002; // segue deriva lenta de relógio / mudança de rota
+  const ex=d-clkOff;
+  if(snapPrevTs!=null){const iv=s.ts-snapPrevTs;if(iv>0&&iv<200)snapIvl+=(iv-snapIvl)*.05}
+  snapPrevTs=s.ts;
+  snapJit=ex>snapJit?snapJit+(ex-snapJit)*.3:snapJit*.995;
+  snapBuf.push(s);
+  if(snapBuf.length>24)snapBuf.splice(0,snapBuf.length-24);
 }
 const lerpA=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
-function applySnap(){
-  if(!snapBuf.length)return;
-  const rt=performance.now()-interpDelay();
-  let i=-1;for(let k=0;k<snapBuf.length;k++){if(snapBuf[k].at<=rt)i=k;else break}
-  const A=snapBuf[Math.max(i,0)],B=snapBuf[i+1]||A,L=snapBuf[snapBuf.length-1].s;
-  const al=(A===B||i<0)?0:Math.max(0,Math.min(1,(rt-A.at)/(B.at-A.at||1)));
-  if(i>1)snapBuf.splice(0,i-1);
-  const all=[...blue,...red];
-  for(let k=0;k<22;k++){
-    const p=all[k],pa=A.s.p[k],pb=B.s.p[k],jump=Math.hypot(pb[0]-pa[0],pb[1]-pa[1])>150,t=jump?1:al;
-    p.x=pa[0]+(pb[0]-pa[0])*t;p.y=pa[1]+(pb[1]-pa[1])*t;p.fa=lerpA(pa[2],pb[2],t);if(L.p[k].length>5){p.vx=L.p[k][4];p.vy=L.p[k][5]}
-    const f=L.p[k][3];p.dg=f&1?1:0;p.tk=f&2?1:0;p.stun=f&4?1:0;
+
+// ---------- convidado: previsão do próprio jogador ----------
+// O convidado simula localmente o jogador que controla (mesma física do anfitrião) e mostra o resultado na hora.
+// Cada snapshot traz "ak" (última entrada que o anfitrião processou): comparamos com o que prevemos naquele
+// momento e corrigimos o erro de forma suave. Assim o controle responde no mesmo quadro, sem esperar a rede.
+// ox/oy = deslocamento visual: troca de jogador e correções entram aqui e se dissolvem em ~100 ms (sem saltos na tela).
+const PRED={p:null,x:0,y:0,vx:0,vy:0,fa:0,acd:0,dg:0,tk:0,tdx:0,tdy:0,acc:0,act:false,hist:[],bx:0,by:0,ox:0,oy:0,px:0,py:0,recQ:-1,err:0};
+function predReset(){PRED.ox=PRED.oy=0;PRED.p=null;PRED.hist.length=0;PRED.acc=0;PRED.act=false;PRED.bx=PRED.by=0;PRED.recQ=-1;PRED.err=0;PRED.acd=PRED.dg=PRED.tk=0}
+function predInit(me,a,sx,sy){
+  const P=PRED;P.ox=sx||0;P.oy=sy||0;P.p=me;P.x=P.px=a[0];P.y=P.py=a[1];P.fa=a[2];P.vx=a[4]||0;P.vy=a[5]||0;P.acd=P.dg=P.tk=0;P.acc=0;P.act=false;P.hist.length=0;P.recQ=-1;P.err=0;
+}
+function predTick(I,act,stun,owned){
+  const P=PRED,q=teamQuality('r'),S=HS.r;let aimed=false;
+  if(P.acd>0)P.acd--;if(P.dg>0)P.dg--;
+  if(I.aim){P.fa=Math.atan2(I.aim.y-P.y,I.aim.x-P.x);aimed=true}
+  if(I.ix||I.iy){const sp=(S.charging?2.3:3.1)*q*(stun?.4:1),l=Math.hypot(I.ix,I.iy)||1;P.vx+=I.ix/l*sp*.18;P.vy+=I.iy/l*sp*.18}
+  if(act&&P.acd<=0&&!stun){
+    let dx=I.ix,dy=I.iy;if(!(dx||dy)){dx=Math.cos(P.fa);dy=Math.sin(P.fa)}
+    const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;
+    if(owned){P.dg=26;P.acd=75;P.vx+=dx*6.5*q;P.vy+=dy*6.5*q}
+    else{P.tk=12;P.acd=75;P.tdx=dx;P.tdy=dy;P.vx+=dx*6*q;P.vy+=dy*6*q}
   }
-  const ba=A.s.b,bb=B.s.b,bj=Math.hypot(bb[0]-ba[0],bb[1]-ba[1])>150,bt=bj?1:al;
-  ball.x=ba[0]+(bb[0]-ba[0])*bt;ball.y=ba[1]+(bb[1]-ba[1])*bt;
+  if(P.tk>0){const sp=4*(stun?.4:1),l=Math.hypot(P.tdx,P.tdy)||1;P.vx+=P.tdx/l*sp*.18;P.vy+=P.tdy/l*sp*.18;P.tk--}
+  P.x+=P.vx*K;P.y+=P.vy*K;P.vx*=.86;P.vy*=.86;
+  P.x=clp(P.x,M-8,W-M+8);P.y=clp(P.y,M-8,H-M+8);
+  if(!aimed&&Math.hypot(P.vx,P.vy)>.6){const ta=Math.atan2(P.vy,P.vx),d=Math.atan2(Math.sin(ta-P.fa),Math.cos(ta-P.fa));P.fa+=d*.2}
+}
+function predUpdate(dt,I,L,me){
+  const P=PRED,k=blue.length+red.indexOf(me);
+  if(!me||k<blue.length)return;
+  const a=L.p[k],live=L.fz===0&&NET.status==='conn';
+  if(P.p!==me||!live){
+    // troca de jogador controlado (o anfitrião troca sozinho para o mais próximo da bola): parte de onde ele já aparece na tela
+    let sx=0,sy=0;
+    if(live&&P.p){sx=me.x-a[0];sy=me.y-a[1];if(Math.hypot(sx,sy)>80)sx=sy=0}
+    predInit(me,a,sx,sy);
+    if(!live){P.bx=P.by=0;return}
+  }
+  // reconciliação com o snapshot mais recente
+  if(L.q!==P.recQ){
+    P.recQ=L.q;
+    let h=null;for(let j=P.hist.length-1;j>=0;j--)if(P.hist[j].q===L.ak){h=P.hist[j];break}
+    if(h){
+      const ex=a[0]-h.x,ey=a[1]-h.y,e=Math.hypot(ex,ey);P.err=e;
+      // corrige a previsão por inteiro (o histórico acompanha, então o erro não se repete) e esconde o degrau no deslocamento visual
+      // erros pequenos (~1 tick de diferença de cadência) são corrigidos aos poucos; erros grandes (colisão) por inteiro
+      const g=e<10?.3:1,cx=ex*g,cy=ey*g;
+      P.x+=cx;P.y+=cy;P.px+=cx;P.py+=cy;for(const z of P.hist){z.x+=cx;z.y+=cy}
+      if(e>40){P.vx=a[4];P.vy=a[5]} // colisão forte / teleporte: adota também a velocidade do anfitrião
+      if(e>80){P.ox=P.oy=0}else{P.ox-=cx;P.oy-=cy}
+    }
+  }
+  // passos fixos de 60 Hz (mesma cadência do anfitrião)
+  P.acc=Math.min(P.acc+dt*60,6);
+  const stun=(a[3]&4)!==0,owned=L.o===k;
+  while(P.acc>=1){
+    P.px=P.x;P.py=P.y;predTick(I,P.act,stun,owned);P.act=false;P.acc--;
+    P.hist.push({q:netInputSeq,x:P.x,y:P.y});if(P.hist.length>180)P.hist.shift();
+  }
+  // aplica na tela; a bola acompanha o jogador previsto quando ele está com ela
+  const dk=Math.exp(-dt*10);P.ox*=dk;P.oy*=dk;
+  // a fração de tick que sobrou é extrapolada: sem isso, quadros com 0 ou 2 ticks viram tranco visível
+  let X=P.x+P.ox+(P.x-P.px)*P.acc,Y=P.y+P.oy+(P.y-P.py)*P.acc;
+  // colisão SÓ VISUAL: os outros jogadores aparecem ~100 ms no passado e você no presente, então sem isso o seu jogador
+  // atravessaria todo mundo na tela. A previsão (P.x/P.y) não é alterada: o anfitrião continua decidindo as colisões reais.
+  for(let it=0;it<2;it++)for(const q of all2()){
+    if(q===me)continue;
+    let ex=X-q.x,ey=Y-q.y,d=Math.hypot(ex,ey);const mn=2*R+1;
+    if(d<mn){if(d<.01){ex=1;ey=0;d=1}X=q.x+ex/d*mn;Y=q.y+ey/d*mn}
+  }
+  const dx=X-me.x,dy=Y-me.y;
+  me.x=X;me.y=Y;me.fa=P.fa;me.vx=P.vx;me.vy=P.vy;
+  if(P.dg>0)me.dg=1;if(P.tk>0)me.tk=1;
+  const own=L.o===k;
+  P.bx+=((own?dx:0)-P.bx)*.3;P.by+=((own?dy:0)-P.by)*.3;
+  ball.x+=P.bx;ball.y+=P.by;
+  // a bola (que aparece no passado) também não atravessa o seu jogador: é empurrada para fora dele
+  if(!own){const rr=R+6;let bx=ball.x-X,by=ball.y-Y,bd=Math.hypot(bx,by);
+    if(bd<rr){if(bd<.01){bx=Math.cos(P.fa);by=Math.sin(P.fa);bd=1}ball.x=X+bx/bd*(rr+.3);ball.y=Y+by/bd*(rr+.3)}}
+}
+let _all2=null;function all2(){if(!_all2||_all2.length!==blue.length+red.length||_all2[0]!==blue[0]||_all2[blue.length]!==red[0])_all2=blue.concat(red);return _all2}
+
+// ---------- convidado: aplicar o estado na tela ----------
+function applySnap(dt,I){
+  const n=snapBuf.length;if(!n||clkOff==null)return;
+  const rt=performance.now()-interpDelay();
+  let i=-1;for(let k=0;k<n;k++){if(snapBuf[k].ts+clkOff<=rt)i=k;else break}
+  const L=snapBuf[n-1];let A,B,al=0,ex=0;
+  if(i<0){A=B=snapBuf[0]}
+  else if(i>=n-1){A=B=L;ex=Math.min(100,Math.max(0,rt-(L.ts+clkOff)))} // sem snapshot novo: extrapola até 100 ms
+  else{A=snapBuf[i];B=snapBuf[i+1];al=Math.max(0,Math.min(1,(rt-(A.ts+clkOff))/((B.ts-A.ts)||1)))}
+  if(i>2)snapBuf.splice(0,i-2);
+  const N=al>.5?B:A,all=[...blue,...red],nt=ex/SNAP_MS,pm=ex>0?(1-Math.pow(.86,nt))/.14*K:0;
+  for(let k=0;k<22;k++){
+    const p=all[k],pa=A.p[k],pb=B.p[k],jump=Math.hypot(pb[0]-pa[0],pb[1]-pa[1])>150,t=jump?1:al;
+    p.x=pa[0]+(pb[0]-pa[0])*t+pa[4]*pm;p.y=pa[1]+(pb[1]-pa[1])*t+pa[5]*pm;
+    p.fa=lerpA(pa[2],pb[2],t);p.vx=L.p[k][4];p.vy=L.p[k][5];
+    const f=N.p[k][3];p.dg=f&1?1:0;p.tk=f&2?1:0;p.stun=f&4?1:0;
+  }
+  const ba=A.b,bb=B.b,bj=Math.hypot(bb[0]-ba[0],bb[1]-ba[1])>150,bt=bj?1:al,bm=ex>0?(1-Math.pow(.988,nt))/.012*K:0,bv=A.bv||[0,0];
+  ball.x=ba[0]+(bb[0]-ba[0])*bt+bv[0]*bm;ball.y=ba[1]+(bb[1]-ba[1])*bt+bv[1]*bm;
   ctrl=blue[L.c[0]]||ctrl;ctrlR=red[L.c[1]]||ctrlR;
-  score=L.sc;timeLeft=L.tl;freeze=L.fz;flash=L.fl||'';
+  score=N.sc;timeLeft=L.tl;freeze=L.fz;flash=N.fl||'';
+  predUpdate(dt,I,L,ctrlR);
 }
 function guestFrame(dt){
   if(performance.now()-netStatsAt>2000){netStatsAt=performance.now();refreshNetStats()}
-  gIn+=dt;if(gIn>=INPUT_RATE){gIn=0;sendInput()}
+  const I=readLocalInput();let force=false;
+  if(actPressed){gAct++;actPressed=false;force=true;PRED.act=true}
+  if(switchP){gSw++;switchP=false;force=true}
   const S=HS.r;
-  if(keys[' ']||mouseL||touchKick){S.charging=true;S.charge=Math.min(1,S.charge+dt*60/50)}else{S.charging=false;S.charge=0}
-  applySnap();
+  if(I.kd){S.charging=true;S.charge=Math.min(1,S.charge+dt*60/50)}else{S.charging=false;S.charge=0}
+  // entradas a 60 Hz; ações (driblar/roubar/trocar) saem imediatamente
+  gIn+=dt;
+  const ir=rtUsable()?INPUT_RATE:INPUT_RATE*2;
+  if(force||gIn>=ir*.85){gIn=force?0:Math.max(0,gIn-ir);sendInput(I)}
+  applySnap(dt,I);
   const t=Math.max(0,Math.ceil(timeLeft));tm.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
   sb.textContent=score[0];sr.textContent=score[1];
 }
+
 // ---------- fim de jogo online ----------
 function endOnline(r){
   document.body.classList.add('in-menu');
