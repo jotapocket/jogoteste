@@ -1030,6 +1030,14 @@ function svGoal(side){
   g.lineWidth=2.4*(ak+ck)/2;g.beginPath();g.moveTo(bx,by);g.lineTo(dx,dy);g.stroke();
   g.lineCap='butt';
 }
+// disco deitado no chão: aplica a transformação local da perspectiva (achata na vertical e inclina de leve na lateral)
+function svDisc(x,y,lift){svP(x,y,0);const k=svK;g.save();g.transform(k,0,k*k*(x-cam.x)*SV.sn/SV.F,k*svVs(k),svX,svY-(lift||0))}
+// lateral do disco (espessura de "puck") + sombra de contato; devolve a altura em px para levantar a face de cima
+function svSide(x,y,r,col,tw){
+  svP(x,y,0);const th=tw*svK;
+  svDisc(x,y,0);g.fillStyle='rgba(0,0,0,.30)';g.beginPath();g.arc(0,0,r+2.2,0,7);g.fill();g.restore();
+  for(let l=0;l<th;l+=1.2){svDisc(x,y,l);g.beginPath();g.arc(0,0,r,0,7);g.fillStyle=col;g.fill();g.fillStyle='rgba(0,0,0,.5)';g.fill();g.restore()}
+  return th}
 let svSky=null;
 function draw(){
   const mc=mine()||ctrl,cs=HS[mineSide],tm=performance.now()/1000;
@@ -1066,22 +1074,20 @@ function draw(){
   const list=[...blue,...red].sort((a,b)=>a.y-b.y);
   for(const p of list){
     svP(p.x,p.y,0);const sx=svX,sy=svY,k=svK,vs=svVs(k);
-    g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(sx,sy,10*k,10*k*vs,0,0,7);g.fill();
     if(p===mc&&state==='play'){g.strokeStyle='#ffd23f';g.lineWidth=3*k;g.beginPath();g.ellipse(sx,sy,16*k,16*k*vs,0,0,7);g.stroke()}
     else if(OL&&isH(p)&&state==='play'){g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=2*k;g.beginPath();g.ellipse(sx,sy,15*k,15*k*vs,0,0,7);g.stroke()}
     if(p.dg>0){g.strokeStyle='#fff';g.lineWidth=3*k;g.beginPath();g.ellipse(sx,sy,21*k,21*k*vs,0,0,7);g.stroke()}
     if(p.tk>0){g.strokeStyle='#ff9f1c';g.lineWidth=4*k;g.beginPath();g.ellipse(sx,sy,19*k,19*k*vs,0,0,7);g.stroke()}
-    // o jogador "em pé" sobre a sombra
+    // jogador como disco no chão, na mesma perspectiva do gramado
     const q=Object.create(p);q.x=0;q.y=0;
-    g.save();g.translate(sx,sy-8.5*k);g.scale(k,k);drawKit(q);g.restore();
-    if(p.stun>0){g.fillStyle='#fff';g.font='bold '+Math.round(13*k)+'px Trebuchet MS';g.textAlign='center';g.fillText('\u2715',sx,sy-30*k)}
+    const kt=p.role==='g'?(p.team==='b'?KIT.gb:KIT.gr):(p.team==='b'?KIT.b:KIT.r),th=svSide(p.x,p.y,R,kt.c1,4.5);
+    svDisc(p.x,p.y,th);drawKit(q);g.restore();
+    if(p.stun>0){g.fillStyle='#fff';g.font='bold '+Math.round(13*k)+'px Trebuchet MS';g.textAlign='center';g.textBaseline='middle';g.fillText('\u2715',sx,sy-th);g.textBaseline='alphabetic'}
   }
-  svP(ball.x,ball.y,0);{const sx=svX,sy=svY,k=svK,vs=svVs(k);
-    g.fillStyle='rgba(0,0,0,.32)';g.beginPath();g.ellipse(sx,sy,5.5*k,5.5*k*vs,0,0,7);g.fill();
-    g.save();g.translate(sx,sy-5.2*k);g.scale(k,k);
-    g.fillStyle='#fff';g.beginPath();g.arc(0,0,6,0,7);g.fill();
-    g.strokeStyle='#222';g.lineWidth=1.3;g.stroke();
-    g.fillStyle='#222';g.beginPath();g.arc(0,0,2.2,0,7);g.fill();g.restore()}
+  svDisc(ball.x,ball.y,svSide(ball.x,ball.y,6,'#d5d9e2',3));
+  g.fillStyle='#fff';g.beginPath();g.arc(0,0,6,0,7);g.fill();
+  g.strokeStyle='#222';g.lineWidth=1.3;g.stroke();
+  g.fillStyle='#222';g.beginPath();g.arc(0,0,2.2,0,7);g.fill();g.restore();
   if(state==='play'&&mc){
     const a=mc.fa;
     if(mouseOn||cs.charging){
