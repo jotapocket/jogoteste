@@ -652,6 +652,9 @@ function aiPassOptions(p,t,opp,dir,c,pressed){
       if(d<100||d>(c.long?840:680))continue;
       const v0=aiPassV(d),recvT=Math.max(0,Math.hypot(q.x-L.x,q.y-L.y)-12)/AI_SP0+4;
       if(recvT>aiBallT(d,v0)+28)continue; // o colega não chega a tempo
+      let tD=1e9;for(const o of opp){if(o.role==='g')continue;const tt=Math.max(0,Math.hypot(o.x-L.x,o.y-L.y)-13)/AI_SP0+5;if(tt<tD)tD=tt}
+      // disputa justa: bola em profundidade/corrida só é jogada se um defensor ainda puder disputá-la (folga do recebedor <= 30 frames)
+      const gap=tD-recvT;if(k.ty!=='feet'&&gap>30)continue;
       const risk=aiPassRisk(p,L,v0,opp,recvT);if(risk>.85)continue;
       const gain=aiZone(L.x,L.y,dir)-pz,open=Math.min(openAt(L.x,L.y,opp),140);
       let sc=gain*100*c.gw*(1+(c.md?c.md.direct*.18:0))+(1-risk)*14-risk*(60+Math.max(0,-c.ment)*20)+open*.11+(k.ty==='run'?16:0)+(k.ty==='through'?6:0);
@@ -753,7 +756,7 @@ function aiSpot(p,own,c,home){
   const a0=Math.random()*6.283;
   for(let i=0;i<11;i++){const a=a0+i*.571,r=[55,110,170][i%3]*(radius/125);cs.push({x:home.x+Math.cos(a)*r+dir*(ST==='contra'?40:12),y:home.y+Math.sin(a)*r})}
   for(let i=0;i<cs.length;i++){
-    const x=aiClamp(cs[i].x,M+40,W-M-40),y=aiClamp(cs[i].y,M+40,H-M-40);
+    const x=c.lim(p,aiClamp(cs[i].x,M+40,W-M-40)),y=aiClamp(cs[i].y,M+40,H-M-40);
     const dc=Math.hypot(x-own.x,y-own.y);
     const risk=aiPassRisk(own,{x,y},aiPassV(dc),opp,6);
     let sc=Math.min(openAt(x,y,opp),130)*.45-risk*45+aiZone(x,y,dir)*(fwd?55:28)-Math.abs(dc-pref)*.1-Math.hypot(x-home.x,y-home.y)*.14;
@@ -977,7 +980,14 @@ function aiTeam(t,team,opp,dir){
   let ld=dir>0?-1e9:1e9;for(const q of opp)if(q.role!=='g')ld=dir>0?Math.max(ld,q.x):Math.min(ld,q.x);
   const c={md:S.md,t,opp,dir,ST,ph:S.sph,ment,iq,D,S,bf,by,has:!!has,gw:ph==='counter'?1.35:1,ld,outf,crowd:false,slots:null,slotOf:null};
   // posição-base de cada jogador e linha defensiva alinhada
+  // disciplina de linha: ninguém fica muito além da última defesa adversária (não é impedimento, é noção de posição).
+  // margem em unidades: positivo = pode ficar à frente do último defensor, negativo = fica atrás dele.
+  {const LM={st:62,ss:44,w:58,am:22,wm:6,cm:-30,dm:-70,fb:-24,cb:-120},lm=(ST==='contra'?28:ST==='pressao'?-6:0)+(S.sph==='counter'?24:0);
+   c.lim=(p,x)=>{if(p.role==='g'||!Number.isFinite(ld)||Math.abs(ld)>1e8)return x;// perto da área a jogada já é decisiva: o atacante ganha mais margem; longe dela (esperando lançamento) fica colado na linha
+    const atk=p.sub==='st'||p.sub==='ss'||p.sub==='w'||p.sub==='am',ext=atk?Math.max(0,aiProg(ball.x,dir)-.62)*170:0,
+          cap=ld+dir*((LM[p.sub]??0)+lm+ext);return dir>0?Math.min(x,cap):Math.max(x,cap)}}
   for(const p of t)if(p.role!=='g')p.bt=aiBase(p,c);
+  for(const p of t)if(p.role!=='g'&&p.role!=='d')p.bt.x=c.lim(p,p.bt.x);
   let sf=0,nd0=0;for(const p of t)if(p.role==='d'){sf+=p.bt.f;nd0++}
   if(nd0){const af=sf/nd0;for(const p of t)if(p.role==='d'){const f=aiClamp(af+(p.sub==='fb'?(c.ph==='attack'||c.ph==='progress'?.07:.012):0),.06,.94);p.bt.f=f;p.bt.x=px(f,dir)}}
   let presser=null,cover=null,flank=null,chaser=null,closeRecv=null,jock=null,laneP=null,laneT=null,ux=0,uy=0,slow=false;
@@ -1107,14 +1117,14 @@ function aiTeam(t,team,opp,dir){
           if(p.acd<=0&&p.role!=='d'&&dist(p,p.spot)>130&&Math.random()<.35)doAction(p,p.spot.x-p.x,p.spot.y-p.y,false);
         }
         const w=p.role==='d'?(ST==='posse'||ST==='defesa'?.22:.3):ST==='posse'?.55:ST==='defesa'?.42:ST==='contra'?(p.role==='f'?.92:.78):ST==='pontas'?.82:.7;
-        aiGoS(p,home.x*(1-w)+p.spot.x*w+p.ofx,home.y*(1-w)+p.spot.y*w+p.ofy,spp);
+        aiGoS(p,c.lim(p,home.x*(1-w)+p.spot.x*w+p.ofx),home.y*(1-w)+p.spot.y*w+p.ofy,spp);
       }
     }else{
       if(p===closeRecv&&ball.target){ // antecipa o recebedor adversário
         const r=ball.target,vx=ownGX-r.x,vy=GY-r.y,l=Math.hypot(vx,vy)||1;
         goTo(p,r.x+vx/l*34,r.y+vy/l*34,spp);
       }else{
-        aiGoS(p,p.bt.x+p.ofx*.7,p.bt.y+p.ofy*.7,spp*(ST==='pressao'?1.04:ST==='defesa'?.85:.92));
+        aiGoS(p,c.lim(p,p.bt.x+p.ofx*.7),p.bt.y+p.ofy*.7,spp*(ST==='pressao'?1.04:ST==='defesa'?.85:.92));
       }
     }
   }
