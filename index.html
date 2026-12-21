@@ -1499,7 +1499,7 @@ const SV_STADIUMS={
   morumbi:{name:'MorumBIS (Morumbi)',club:'São Paulo',sc:.75,round:1.9,d0:370,z0:28,
     tiers:[{n:3,rd:12,rz:5},{w:10},{v:12},                 // anel térreo (pequeno) + camarotes
            {n:3,rd:12,rz:5},{w:8},{v:12},                  // anel intermediário (pequeno)
-           {n:12,rd:11,rz:8}],                             // anel superior: o grande
+           {n:8,rd:16.5,rz:12}],                             // anel superior: o grande
     rimH:14,rimColor:'#77746c',rimTop:'#c4c0b4',porticos:{every:95},
     facade:'#8f8b80',sign:'ESTÁDIO CÍCERO POMPEU DE TOLEDO',screens:true,checker:false,
     awayArc:[2,7],                                          // visitante: entre a laranja e a vermelha
@@ -1578,8 +1578,13 @@ function svCrowd(away,sp,pn){
     if(r()<sp.crowd.empty)continue;const px=col*5+(r()*2-1)+2;
     x.fillStyle=pal[(r()*pal.length)|0];x.fillRect(px-2,y-1,4.4,4.4);
     x.fillStyle=skin[(r()*4)|0];x.beginPath();x.arc(px,y-2.6,1.7,0,7);x.fill()}}
-  const p=g.createPattern(c,'repeat');svPats[pname]={key,p};return p;
+  const p=g.createPattern(c,'repeat');svPats[pname]={key,p,c,t:{}};return p;
 }
+// versão escurecida de uma textura de torcida, criada uma vez e guardada
+function svTint(pat,a){const e=Object.values(svPats).find(v=>v.p===pat),k=a.toFixed(2);if(!e)return pat;
+  if(!e.t[k]){const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
+    x.drawImage(e.c,0,0);x.fillStyle='rgba(6,8,16,'+k+')';x.fillRect(0,0,256,128);e.t[k]=g.createPattern(c,'repeat')}
+  return e.t[k]}
 function svFillPat(pat,k,x,y,ri,tm,fb){
   if(pat&&pat.setTransform){try{pat.setTransform(new DOMMatrix([k,0,0,k,x+ri*23,y-(ri*29%128)*k+Math.sin(tm*2.6+ri*1.7)*.8*k]));g.fillStyle=pat}catch(e){g.fillStyle=fb}}
   else g.fillStyle=fb;
@@ -1705,6 +1710,8 @@ const svChunks=()=>{const N=SV_N;return [[0,2*N+1],[2*N+1,2*N+2],[4*N+3,4*N+4]]}
 function svDense(ring,i0,i1,step,fn){const n=ring.length;
   for(let i=i0;i<i1;i++){const p=ring[i%n],q=ring[(i+1)%n],m=Math.max(1,Math.round(Math.hypot(q[0]-p[0],q[1]-p[1])/step));
     for(let j=0;j<m;j++){const t=j/m;fn(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t)}}}
+// ponto fixo do mundo para ancorar a textura da torcida (0 = fundo, -1 = lateral esq., 1 = lateral dir.)
+function svAnchor(r,side){side?svP(side<0?-r.d0:W+r.d0,H/2,r.z0):svP(W/2,-r.d0,r.z0)}
 function svStandRound(sp,rows,tm){
   const home=svCrowd(0,sp),vis=svCrowd(1,sp),N=SV_N,n=rows.length,CH=svChunks(),shade=sp.crowd.dark+.04,aw0=N+1+(N>>1);
   for(let ri=n-1;ri>=0;ri--){
@@ -1713,15 +1720,13 @@ function svStandRound(sp,rows,tm){
     if(r.t==='v'){const h=r.z1-r.z0;
       for(const [a,b] of CH){svChunk(A,r.z0,B,r.z1,a,b);g.fillStyle=sp.facade||'#15171d';g.fill()}
       if(h>8){for(const [a,b] of CH){svChunk(A,r.z0+h*.76,A,r.z0+h*.88,a,b);g.fillStyle='#c41f2c';g.fill();svChunk(A,r.z0+h*.88,A,r.z1,a,b);g.fillStyle='#f1efe9';g.fill()}}
-      const win=(x,y)=>{svP(x,y,r.z0+h*.4);const k=svK;g.fillStyle='#17191f';g.fillRect(svX-14*k,svY-h*.28*k,28*k,h*.56*k);g.fillStyle='rgba(255,220,160,.7)';g.fillRect(svX-11*k,svY-h*.18*k,22*k,h*.36*k)};
-      svDense(A,0,2*N+2,36,win);svDense(A,4*N+3,4*N+4,36,win);continue}
-    for(const [a,b] of CH){svChunk(A,r.z0,B,r.z1,a,b);if(!svOff)svFillPat(home,svK,svX,svY,ri,tm,'#3a3f55')}
-    if(sp.org&&svOwn(sp)){svChunk(A,r.z0,B,r.z1,4*N+3,4*N+6);if(!svOff)svFillPat(svCrowd(0,sp,'org'),svK,svX,svY,ri,tm,'#3a3f55')}
-    // setor visitante: metade do canto distante direito até o fim da lateral direita
-    const aw=sp.awayArc||[aw0,2*N+2];svChunk(A,r.z0,B,r.z1,aw[0],aw[1]);if(!svOff){svFillPat(vis,svK,svX,svY,ri,tm,'#2b3f70');
-    g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=1.5;g.stroke()}
-    g.fillStyle='rgba(6,8,16,'+Math.max(0,shade+ri/n*sp.crowd.row).toFixed(3)+')';
-    for(const [a,b] of CH){svChunk(A,r.z0,B,r.z1,a,b);if(svOff)continue;g.fill();g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=1;g.stroke()}
+      for(const [a,b] of CH){svChunk(A,r.z0+h*.25,A,r.z0+h*.65,a,b);if(!svOff){g.fillStyle='#d9bd85';g.fill()}}
+      continue}
+    const dark=Math.max(0,shade+ri/n*sp.crowd.row),H1=svTint(home,dark),aw=sp.awayArc||[aw0,2*N+2];
+    const paint=(i0,i1,pat,side,fb)=>{svChunk(A,r.z0,B,r.z1,i0,i1);if(svOff)return;svAnchor(r,side);svFillPat(pat,svK,svX,svY,ri,tm,fb);g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=1;g.stroke()};
+    for(const [a,b] of CH)paint(a,b,H1,a===2*N+1?1:a===4*N+3?-1:0,'#3a3f55');
+    if(sp.org&&svOwn(sp))paint(4*N+3,4*N+6,svTint(svCrowd(0,sp,'org'),dark),0,'#3a3f55');
+    paint(aw[0],aw[1],svTint(vis,dark),0,'#2b3f70');   // setor visitante
   }
   // muro frontal
   const r0=rows[0],W0=svRing(rows,sp,r0.d0);
@@ -1777,13 +1782,10 @@ function svRimRound(sp,rows){
 }
 // refletor grande do Morumbi: torres + treliça metálica com lâmpadas, atrás do anel superior
 function svTrelica(rows){
-  const e=rows.end,y=-(e.d+12),z0=e.z+10,z1=e.z+26,x0=W/2-340,x1=W/2+340;
-  const line=(a,za,b,zb,c,w)=>{svP(a,y,za);const x=svX,yy=svY,k=svK;svP(b,y,zb);g.strokeStyle=c;g.lineWidth=Math.max(1,w*k);g.beginPath();g.moveTo(x,yy);g.lineTo(svX,svY);g.stroke()};
-  for(const x of [x0+50,x0+110,x1-110,x1-50])line(x,e.z,x,z1,'#a9a79f',8);
-  line(x0,z0,x1,z0,'#c3c8d0',4);line(x0,z1,x1,z1,'#c3c8d0',4);
-  for(let x=x0,i=0;x<x1;x+=34,i++)line(x,i%2?z1:z0,x+34,i%2?z0:z1,'#8f96a3',2.5);
-  g.fillStyle='#fff6d6';
-  for(let x=x0+12;x<x1;x+=28){svP(x,y,z1+6);g.fillRect(svX-9*svK,svY-5*svK,18*svK,10*svK)}
+  const e=rows.end,y=-(e.d+12),z=e.z+24,x0=W/2-340,x1=W/2+340;
+  const line=(ax,az,bx,bz,c,w)=>{svP(ax,y,az);const x=svX,yy=svY,k=svK;svP(bx,y,bz);g.strokeStyle=c;g.lineWidth=Math.max(1,w*k);g.beginPath();g.moveTo(x,yy);g.lineTo(svX,svY);g.stroke()};
+  for(const x of [x0+80,x1-80])line(x,e.z,x,z,'#a9a79f',9);
+  line(x0,z,x1,z,'#8f96a3',8);line(x0,z+8,x1,z+8,'#fff6d6',7);
 }
 // MorumBIS: escadas que separam os módulos, letreiros e faixas
 function svMorumbi(sp,rows){
@@ -1803,20 +1805,23 @@ function svMorumbi(sp,rows){
   svFaixas(sp,rows);
 }
 // pista de atletismo, ondas tricolores e escudo no chão (entre o gramado e a pista)
-let svSpImg=null;
+let svSpImg=null,svOndas=null;
 function svPista(){
   const ring=d=>svRingPts({round:1.9},d),fill=(a,b,c)=>{g.beginPath();svAdd(a,0);svAdd(b,0);g.fillStyle=c;g.fill('evenodd')};
   fill(ring(182),ring(102),'#a8432f');
   g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=1;
-  for(const d of [103,116,129,142,155,168,181]){g.beginPath();svAdd(ring(d),0);g.stroke()}
+  for(const d of [103,129,155,181]){g.beginPath();svAdd(ring(d),0);g.stroke()}
   // ondas: preto (dentro), branco e vermelho (fora)
+  if(!svOndas){
   const A=ring(212),pts=[];let len=0;
-  svDense(A,0,A.length,14,(x,y)=>pts.push([x,y]));
+  svDense(A,0,A.length,28,(x,y)=>pts.push([x,y]));
   const out=pts.map((p,i)=>{const q=pts[(i+1)%pts.length],o=pts[(i+pts.length-1)%pts.length],tx=q[0]-o[0],ty=q[1]-o[1],l=Math.hypot(tx,ty)||1;
     if(i)len+=Math.hypot(p[0]-o[0],p[1]-o[1])/2;return [ty/l,-tx/l]});
-  const waves=Math.max(6,Math.round(pts.length*14/300));
+  const waves=Math.max(6,Math.round(pts.length*28/300));
   const wave=off=>pts.map((p,i)=>{const w=off+15*Math.sin(i/pts.length*waves*2*Math.PI);return [p[0]+out[i][0]*w,p[1]+out[i][1]*w]});
-  ['#17181b','#f2f1ec','#c41f2c'].forEach((c,k)=>fill(wave(k*13+13),wave(k*13),c));
+  svOndas=[0,13,26,39].map(wave);
+  }
+  ['#17181b','#f2f1ec','#c41f2c'].forEach((c,k)=>fill(svOndas[k+1],svOndas[k],c));
   // escudo: usa o arquivo do próprio jogo, deitado no chão
   if(!svSpImg){svSpImg=new Image();svSpImg.src='escudos/brazil/sao-paulo.svg'}
   const x0=W/2-36,x1=W/2+36,y0=-96,y1=-30;
@@ -1838,12 +1843,13 @@ function svFaixas(sp,rows){
     return {a:mix(A),b:mix(B),m:mix(M2),tx:(S.q[0]-S.p[0])/(S.l||1),ty:(S.q[1]-S.p[1])/(S.l||1)}};
   const L=Math.min(640,mid-30,total-mid-30),dd=hi.d1-lo.d0,dz=hi.z1-lo.z0,H2=Math.hypot(dd,dz),zm=(lo.z0+hi.z1)/2+2;
   for(const [from,txt] of [[mid-24-L,'NO DIA QUE TU NÃO EXISTIR NÃO QUERO SORRIR NUNCA MAIS'],[mid+24,'A CADA DIA TE QUERO MAIS']]){
-    const K=40;
+    const K=20;
     for(let k=0;k<K;k++){const P=at(from+L*k/K),Q=at(from+L*(k+1)/K);
       svQuad([P.a[0],P.a[1],lo.z0+2],[Q.a[0],Q.a[1],lo.z0+2],[Q.b[0],Q.b[1],hi.z1+2],[P.b[0],P.b[1],hi.z1+2]);g.fillStyle='#b3141f';g.fill()}
     const step=Math.min(19,(L-20)/txt.length),start=from+(L-step*txt.length)/2;
-    [...txt].forEach((ch,j)=>{if(ch===' ')return;const P=at(start+step*(j+.5));
-      svPlaneText(ch,[P.m[0],P.m[1],zm],P.tx,P.ty,0,P.ty*dd/H2,-P.tx*dd/H2,dz/H2,Math.min(H2*.6,step*1.6),step,'#ffffff',null)});
+    let j=0;for(const w of txt.split(' ')){const P=at(start+step*(j+w.length/2)),wd=step*w.length;j+=w.length+1;
+      svP(P.m[0],P.m[1],zm);if(svX<-wd||svX>VW+wd)continue;
+      svPlaneText(w,[P.m[0],P.m[1],zm],P.tx,P.ty,0,P.ty*dd/H2,-P.tx*dd/H2,dz/H2,Math.min(H2*.6,step*1.6),wd,'#ffffff',null)}
   }
 }
 
