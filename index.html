@@ -29,6 +29,12 @@ button.dark{background:#1b2b40;border-color:var(--line)}
 #knob{position:absolute;width:48px;height:48px;border-radius:50%;background:var(--ink);left:36px;top:36px}
 .rb{width:92px;height:92px;border-radius:50%;font-size:14px;padding:4px}
 @media (pointer:coarse){#pad{display:flex}}
+html.toque #pad{display:flex}
+#pad{align-items:flex-end}#stick,#kick,#act{touch-action:none}
+#rpad{display:flex;flex-direction:column;align-items:center;gap:14px}
+#rpad .rb{width:72px;height:72px}
+#kick{width:120px;height:120px;border-radius:50%;border:3px solid var(--ink);position:relative;opacity:.8}
+#knob2{position:absolute;left:28px;top:28px;width:58px;height:58px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;pointer-events:none}
 .hint{font-size:13px;opacity:.8;margin:0}
 .tn{display:flex;align-items:center;gap:7px}
 .sw{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);flex:none}
@@ -489,6 +495,9 @@ body:not(.in-menu) #pad *{pointer-events:auto}
 .cf-help{margin-top:10px;padding:12px 18px;background:rgba(4,10,20,.85);border-top:2px solid #e8bd63;color:#aeb9c9;font-size:12px}
 @media(max-width:600px){.cf-bar{display:none}.cf-val{width:140px}}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#07111f">
 </head>
 <body>
 <h1>Fut Da Galera 2027</h1>
@@ -497,7 +506,7 @@ body:not(.in-menu) #pad *{pointer-events:auto}
 <div id="hud"><span class="tn"><i class="sw" id="sw1"></i><span id="n1">Você</span></span><span id="sb">0</span><span class="t" id="tm">4:00</span><span id="sr">0</span><span class="tn"><span id="n2">CPU</span><i class="sw" id="sw2"></i></span><button id="pauseBtn" class="dark" type="button" title="Pausar partida">Ⅱ</button><button id="fsBtn" class="dark" type="button" title="Tela cheia (F)">⛶</button></div>
 <div id="msg"></div>
 </div>
-<div id="pad"><div id="stick"><div id="knob"></div></div><div style="display:flex;gap:10px;align-self:center"><button id="act" class="rb">Driblar / Roubar</button><button id="kick" class="rb">Chutar</button></div></div>
+<div id="pad"><div id="stick"><div id="knob"></div></div><div id="rpad"><button id="act" class="rb">Dash</button><div id="kick" role="button" aria-label="Chutar e mirar"><div id="knob2">Chute</div></div></div></div>
 <p class="hint">Dica: o radar no canto mostra o campo todo. O campo é grande e a CPU troca passes e fecha linhas de passe: espere o time se abrir e use o passe (chute curto) em vez de correr sozinho.</p>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d');
@@ -509,7 +518,9 @@ const freshStats=()=>({onTarget:[0,0],saves:[0,0],tackles:[0,0],passes:[0,0],pos
 const HS={b:{charge:0,charging:false,fullT:0,lock:false},r:{charge:0,charging:false,fullT:0,lock:false}};let ctrlR=null,mineSide='b',OL=null;
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if((k==='p'||k==='escape')&&!OL&&(state==='play'||state==='paused')){e.preventDefault();togglePause();return}if(!keys[k]){if(k==='shift'||k==='e')actPressed=true;if(k==='q')switchP=true}keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
-const fine=matchMedia('(pointer:fine)').matches;
+const forcaToque=new URLSearchParams(location.search).has('toque');
+if(forcaToque)document.documentElement.classList.add('toque');
+const fine=!forcaToque&&matchMedia('(pointer:fine)').matches;
 addEventListener('mousemove',e=>{if(!fine)return;const r=cv.getBoundingClientRect();ms.x=(e.clientX-r.left)*VW/r.width;ms.y=(e.clientY-r.top)*VH/r.height;mouseOn=true});
 cv.addEventListener('mousedown',e=>{if(state!=='play')return;if(e.button===0)mouseL=true;if(e.button===2)actPressed=true;e.preventDefault()});
 addEventListener('mouseup',e=>{if(e.button===0)mouseL=false});
@@ -1340,7 +1351,7 @@ function step(){
   for(const p of all){if(p.cool>0)p.cool--;if(p.acd>0)p.acd--;if(p.dg>0)p.dg--;if(p.stun>0)p.stun--;if(p.bfT>0)p.bfT--;p.aimed=false}
   const ix=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0)+joy.x;
   const iy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0)+joy.y;
-  humanCtl(me,{ix,iy,aim:mouseOn?aim:null,kd:keys[' ']||mouseL||touchKick,act:actPressed},HS.b);actPressed=false;
+  humanCtl(me,{ix,iy,aim:padAim(me),kd:keys[' ']||mouseL||touchKick,act:actPressed},HS.b);actPressed=false;
   if(OL&&ctrlR){humanCtl(ctrlR,{ix:RI.ix,iy:RI.iy,aim:RI.aim,kd:RI.kd,act:RI.actN>RI.actD},HS.r);RI.actD=RI.actN}
   aiTeam(blue,'b',red,1);aiTeam(red,'r',blue,-1);
   // movimento
@@ -5828,7 +5839,7 @@ function hostTick(dt){
 function readLocalInput(){
   const ix=num((keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0)+joy.x,-1,1);
   const iy=num((keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0)+joy.y,-1,1);
-  return {ix:Math.round(ix*100)/100,iy:Math.round(iy*100)/100,aim:mouseOn?{x:Math.round(aim.x),y:Math.round(aim.y)}:null,kd:!!(keys[' ']||mouseL||touchKick)};
+  return {ix:Math.round(ix*100)/100,iy:Math.round(iy*100)/100,aim:(a=>a?{x:Math.round(a.x),y:Math.round(a.y)}:null)(padAim(mineSide==='r'?ctrlR:ctrl)),kd:!!(keys[' ']||mouseL||touchKick)};
 }
 function sendInput(I){
   const m={q:++netInputSeq,ix:I.ix,iy:I.iy,a:I.aim?[I.aim.x,I.aim.y]:null,kd:I.kd?1:0,an:gAct,sn:gSw};
@@ -6026,16 +6037,26 @@ function renderOnline(){
 computeKits();showMenu();
 reset();requestAnimationFrame(loop);
 // controles de toque
-const stick=document.getElementById('stick'),knob=document.getElementById('knob');
-function sj(e){const t=e.touches?e.touches[0]:e,r=stick.getBoundingClientRect();let x=(t.clientX-r.left-60)/60,y=(t.clientY-r.top-60)/60;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}joy={x,y};knob.style.left=36+x*36+'px';knob.style.top=36+y*36+'px'}
-function ej(){joy={x:0,y:0};knob.style.left='36px';knob.style.top='36px'}
-stick.addEventListener('touchstart',e=>{e.preventDefault();sj(e)},{passive:false});
-stick.addEventListener('touchmove',e=>{e.preventDefault();sj(e)},{passive:false});
-stick.addEventListener('touchend',ej);
-const kb=document.getElementById('kick'),ab=document.getElementById('act');
-kb.addEventListener('touchstart',e=>{e.preventDefault();touchKick=true},{passive:false});
-kb.addEventListener('touchend',()=>{touchKick=false});kb.addEventListener('touchcancel',()=>{touchKick=false});
-ab.addEventListener('touchstart',e=>{e.preventDefault();actPressed=true},{passive:false});
+// ---------- controles de toque (multitoque) ----------
+let pAim=null,pAimT=0;
+function padAim(p){return pAim&&p?{x:p.x+pAim.x*300,y:p.y+pAim.y*300}:(mouseOn?aim:null)}
+function analog(el,dot,start,mover,end){
+  let id=null;const home=[dot.style.left,dot.style.top];
+  const upd=e=>{const r=el.getBoundingClientRect(),h=r.width/2;let x=(e.clientX-r.left-h)/h,y=(e.clientY-r.top-h)/h;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}
+    dot.style.left=(el.clientWidth-dot.offsetWidth)/2+x*36+'px';dot.style.top=(el.clientHeight-dot.offsetHeight)/2+y*36+'px';mover(x,y)};
+  el.addEventListener('pointerdown',e=>{e.preventDefault();if(id!==null)return;id=e.pointerId;try{el.setPointerCapture(id)}catch(_){}start();upd(e)});
+  el.addEventListener('pointermove',e=>{if(e.pointerId===id)upd(e)});
+  const up=e=>{if(e.pointerId!==id)return;id=null;dot.style.left=home[0];dot.style.top=home[1];end()};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+}
+const $i=i=>document.getElementById(i);
+analog($i('stick'),$i('knob'),()=>{},(x,y)=>{joy={x,y}},()=>{joy={x:0,y:0}});
+analog($i('kick'),$i('knob2'),
+  ()=>{clearTimeout(pAimT);pAim=null;touchKick=true},
+  (x,y)=>{const l=Math.hypot(x,y);pAim=l>.25?{x:x/l,y:y/l}:null},
+  ()=>{touchKick=false;pAimT=setTimeout(()=>{pAim=null},150)});
+$i('act').addEventListener('pointerdown',e=>{e.preventDefault();actPressed=true});
 </script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>
