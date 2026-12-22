@@ -1544,6 +1544,14 @@ const SV_STADIUMS={
     horizon:{kind:'rio',color:'#0d1426',z:0},
     sky:['#0a1130','#2b3566','#c9785e'],apron:'#2f6a38',apronFar:true,wall:'#12151c',walk:'#9a9c9f',
     grass:['#33984a','#2a8540'],fog:'0,10,4',fogA:.28},
+  bombonera:{name:'La Bombonera',club:'Boca Juniors',boca:true,sc:1,d0:26,z0:14,mitre:false,ext:40,
+    tiers:   [{n:5,rd:9,rz:10},{v:15},{n:5,rd:9,rz:11},{v:15},{n:5,rd:9,rz:12}],   // atrás dos gols: 3 bandejas empinadas
+    tiersEnd:[{n:5,rd:9,rz:7}],                                                    // fundo: platea baixa sob os camarotes
+    sign:'LA BOMBONERA · ESTADIO ALBERTO J. ARMANDO',screens:true,checker:false,stripes:14,
+    board:{type:'led',h:10,textAll:true,pal:['#0b2f7a','#f7c600'],texts:['BOCA JUNIORS','LA BOMBONERA','FUT DA GALERA','JOGUE AGORA','2027']},
+    crowd:{empty:.02,dark:0,row:.20,bg:'#0b2f7a'},
+    sky:['#050a1e','#14265c','#5b4a78'],apron:'#24552f',apronFar:true,wall:'#08215c',walk:'#2b3552',
+    grass:['#2f9048','#288240'],fog:'0,10,4',fogA:.28},
   oval:{name:'Estádio Oval',sc:.9,round:3,
     tiers:[{n:8,rd:15,rz:10},{w:22},{n:6,rd:15,rz:13}],
     roof:{fz:14,dep:150,rise:55,top:'#cfd5e0',fascia:'#f6f8fb',glow:.32},
@@ -1567,7 +1575,7 @@ const SV_STADIUMS={
     apron:'#3b7a47',wall:'#8c95a8',walk:'#aeb4c2',
     grass:['#3aa65a','#33994f'],fog:'255,255,255',fogA:.10}
 };
-const SV_IDS=['classico','caldeirao','moderno','varzea','diurno','oval','arredondado','neoquimica','morumbi','maracana'];
+const SV_IDS=['classico','caldeirao','moderno','varzea','diurno','oval','arredondado','neoquimica','morumbi','maracana','bombonera'];
 const svQS=(()=>{try{return new URLSearchParams(location.search).get('estadio')}catch(e){return null}})();
 let svOverride=null,svCur=null;
 function svSetStadium(id){svOverride=(id&&SV_STADIUMS[id])?id:null}
@@ -2286,6 +2294,188 @@ function svRio(sp,rows){
   for(let i=0;i<110;i++){const u=r()*1100-70,v=r()*9;g.fillRect(u+off,by-v,1.6,1.6)}
 }
 
+// ============================================================================
+// LA BOMBONERA (Boca Juniors): formato em "D" / caixa de bombom. Três bandejas
+// muito íngremes e sobrepostas atrás dos gols e, no lado do fundo, a parede
+// vertical de camarotes (calle Del Valle Iberlucea) com uma torre em cada ponta.
+// Esquerda = tribuna Norte "Natalio Pescia" (La 12). Direita = tribuna Sul
+// (visitante na bandeja de cima). A 4ª face, de três bandejas, é a da câmera.
+// ============================================================================
+const SV_BZ='#0b2f7a',SV_BY='#f7c600';
+const svGol=()=>flash==='GOOOL!';                             // gol do MANDANTE
+const svGolFora=()=>/marcou$/.test(flash);                    // gol do visitante
+// torcida sobre cadeiras azuis ou amarelas
+function svBocaPal(who){
+  const away=who==='visit',hc=(KIT&&(away?KIT.vr:KIT.vb))||'#d3202b',k=away?KIT&&KIT.r:KIT&&KIT.b,h2=(k&&k.c2)||'#ffffff';
+  return who==='boca'?['#12378c','#12378c','#12378c','#0b2560',SV_BY,SV_BY,SV_BY,'#e9e9ef','#1d4fb8']
+    :who==='doce'?['#12378c',SV_BY,SV_BY,'#12378c',SV_BY,'#0b2560','#ffffff',SV_BY]
+    :[hc,hc,hc,hc,hc,hc,h2,h2,'#e9e9ef'];
+}
+// gente de um camarote (fundo transparente), com as mesmas medidas da torcida da arquibancada
+const svBoxCache={};
+function svBocaBox(who,v){
+  const pal=svBocaPal(who),key=pal.join(),id=who+v,cur=svBoxCache[id];
+  if(cur&&cur.key===key)return cur.c;
+  const c=document.createElement('canvas');c.width=296;c.height=56;const x=c.getContext('2d');x.scale(4,4);
+  let s=631+v*7919;const r=()=>(s=(s*1664525+1013904223)>>>0)/4294967296,skin=['#e3b98f','#c88f66','#8d5a3b','#f2d3b3'];
+  for(let row=0;row<2;row++){const y=row*5.5+5;for(let px=3+row*2.5;px<72;px+=5){
+    if(r()<.08)continue;x.fillStyle=pal[(r()*pal.length)|0];x.fillRect(px-2.2,y-1,4.4,4.4);
+    x.fillStyle=skin[(r()*4)|0];x.beginPath();x.arc(px,y-2.6,1.7,0,7);x.fill()}}
+  svBoxCache[id]={key,c};return c;
+}
+function svBocaPat(sp,who,seat){
+  const pal=svBocaPal(who);
+  const name='bz_'+who+seat,key=pal.join()+seat,cur=svPats[name];
+  if(cur&&cur.key===key)return cur.p;
+  const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
+  x.fillStyle=svMx(who==='boca'||who==='doce'?seat:pal[0],'#05070e',.35);x.fillRect(0,0,256,128);
+  let s=4100+name.length*977+seat.charCodeAt(1)*31;const r=()=>(s=(s*1664525+1013904223)>>>0)/4294967296;
+  const skin=['#e3b98f','#c88f66','#8d5a3b','#f2d3b3'];
+  for(let row=0;row<19;row++){const y=row*7+5;for(let col=0;col<52;col++){
+    if(r()<(who==='doce'?.01:sp.crowd.empty)){x.fillStyle=seat;x.fillRect(col*5,y-2,4.2,5);continue}
+    const px=col*5+2+r()*2-1;x.fillStyle=pal[(r()*pal.length)|0];x.fillRect(px-2.3,y-1,4.6,4.6);
+    x.fillStyle=skin[(r()*4)|0];x.beginPath();x.arc(px,y-2.5,1.6,0,7);x.fill();
+    if(who==='doce'&&r()<.16){x.fillRect(px-2.8,y-5,1.2,4);x.fillRect(px+1.6,y-5,1.2,4)}}}   // braços pra cima
+  const p=g.createPattern(c,'repeat');svPats[name]={key,p,c,t:{}};return p;
+}
+// degrau de torcida em qualquer quadrilátero; jump = quanto a torcida pula
+function svBocaRow(pts,pat,ri,tm,dark,jump){
+  svQuad(...pts);const k=svK,x=svX,y=svY;
+  const dy=jump?Math.abs(Math.sin(tm*7+ri*.5))*jump*k:0;
+  svFillPat(pat,k,x,y-dy,ri,tm,'#1c2c5c');
+  g.fillStyle='rgba(4,6,16,'+Math.max(0,dark).toFixed(3)+')';g.fill();
+  g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=1;g.stroke();
+}
+// arquibancada atrás de um gol: três bandejas empinadas, com as sacadas pintadas entre elas
+function svBocaEnd(kind,sp,rows,tm){
+  const own=svOwn(sp),north=kind==='l',y0=-20,y1=H+sp.ext,gol=svGol(),
+        trays=[];let t=0;
+  rows.forEach(r=>{if(r.t==='v')t++;else trays[r.i]=t});
+  const pt=(u,d,z)=>svMap(kind,u,d,z),band=(r,u0,u1,f0,f1)=>{const h=r.z1-r.z0;
+    return [pt(u0,r.d0,r.z0+h*f0),pt(u1,r.d0,r.z0+h*f0),pt(u1,r.d0,r.z0+h*f1),pt(u0,r.d0,r.z0+h*f1)]};
+  for(let ri=rows.length-1;ri>=0;ri--){
+    const r=rows[ri];
+    if(r.t==='v'){const top=trays[ri+1]===2;
+      svQuad(...band(r,y0,y1,0,1));g.fillStyle=SV_BZ;g.fill();
+      svQuad(...band(r,y0,y1,.22,.78));g.fillStyle=SV_BY;g.fill();
+      svQuad(...band(r,y0,y1,0,.16));g.fillStyle='rgba(0,0,0,.55)';g.fill();   // sombra da bandeja de cima
+      const txt=north?(top?'LA MITAD MÁS UNO':'LA 12 · EL JUGADOR NÚMERO 12'):(top?'DALE BOCA':'NO TIEMBLA, LATE'),h=r.z1-r.z0;
+      for(const u of [H*.25,H*.75])svPlaneText(txt,pt(u,r.d0-1,r.z0+h*.5),0,north?-1:1,0,0,0,1,h*.55,H*.4,SV_BZ,null);
+      continue}
+    const tr=trays[ri],doce=own&&north&&tr===1,away=!north&&tr===2,
+          who=away?'visit':doce?'doce':own?'boca':'home',seat=ri%5<2?SV_BY:SV_BZ,
+          fora=svGolFora(),jump=away?(fora?4.5:0):fora?0:doce?(gol?6:2.6):gol?4.5:0,   /* mandante cala no gol sofrido */dark=sp.crowd.dark+ri/rows.length*sp.crowd.row+.05;
+    svBocaRow([pt(y0,r.d0,r.z0),pt(y1,r.d0,r.z0),pt(y1,r.d1,r.z1),pt(y0,r.d1,r.z1)],svBocaPat(sp,who,seat),ri,tm,dark,jump);
+    const strip=(u,w,f0,f1,c)=>{const at=f=>[r.d0+(r.d1-r.d0)*f,r.z0+(r.z1-r.z0)*f+1],a=at(f0),b=at(f1);
+      svQuad(pt(u-w,a[0],a[1]),pt(u+w,a[0],a[1]),pt(u+w,b[0],b[1]),pt(u-w,b[0],b[1]));g.fillStyle=c;g.fill()};
+    // escadas amarelas estreitas e compridas
+    for(const u of [H*.18,H*.5,H*.82])strip(u,5,0,1,'rgba(247,198,0,.8)');
+    // tirantes (faixas verticais) da La 12, da bandeja do meio até o alambrado
+    if(own&&north&&tr<2)for(let j=0;j<9;j++){const u=90+j*(H-180)/8+Math.sin(tm*1.8+j+ri*.6)*3;
+      strip(u,9,0,1,j%2?SV_BY:SV_BZ)}
+    // paravalanchas (barras de contenção) no primeiro anel atrás do gol
+    if(tr===0&&(ri===1||ri===3))for(let u=40+(ri===3?70:0);u<H;u+=140){
+      svP(...pt(u,r.d0,r.z0+9));const ax=svX,ay=svY,k=svK;svP(...pt(u+80,r.d0,r.z0+9));
+      g.strokeStyle='#c9ced8';g.lineWidth=Math.max(1,2.2*k);g.beginPath();g.moveTo(ax,ay);g.lineTo(svX,svY);g.stroke()}
+    // bandeirão da La 12
+    if(own&&north&&ri===8){const hi=rows[11];
+      svQuad(pt(H*.3,r.d0,r.z0+2),pt(H*.7,r.d0,r.z0+2),pt(H*.7,hi.d1,hi.z1+2),pt(H*.3,hi.d1,hi.z1+2));g.fillStyle=SV_BZ;g.fill();g.strokeStyle=SV_BY;g.lineWidth=2;g.stroke();
+      const dd=hi.d1-r.d0,dz=hi.z1-r.z0,L=Math.hypot(dd,dz);
+      svPlaneText('LA 12',pt(H*.5,(r.d0+hi.d1)/2,(r.z0+hi.z1)/2+4),0,-1,0,-dd/L,0,dz/L,L*.7,H*.34,SV_BY,null)}
+  }
+  const r0=rows[0],e=rows.end;
+  svQuad(pt(y0,r0.d0,0),pt(y1,r0.d0,0),pt(y1,r0.d0,r0.z0),pt(y0,r0.d0,r0.z0));g.fillStyle=sp.wall;g.fill();
+  // mureta azul e amarela no topo, sem cobertura
+  for(const [a,b,c] of [[0,14,SV_BZ],[14,20,SV_BY]]){svQuad(pt(y0,e.d,e.z+a),pt(y1,e.d,e.z+a),pt(y1,e.d,e.z+b),pt(y0,e.d,e.z+b));g.fillStyle=c;g.fill()}
+}
+function svBocaScreen(cx,y,zb,w,h){
+  const ab=n=>(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCase();
+  svQuad([cx-w/2-4,y,zb-4],[cx+w/2+4,y,zb-4],[cx+w/2+4,y,zb+h+4],[cx-w/2-4,y,zb+h+4]);g.fillStyle='#05070b';g.fill();g.strokeStyle='#7c8496';g.lineWidth=1.2;g.stroke();
+  svPlaneText(ab(KIT&&KIT.nb)+' '+(score?score[0]:0)+'x'+(score?score[1]:0)+' '+ab(KIT&&KIT.nr),[cx,y,zb+h/2],1,0,0,0,0,1,h*.6,w*.92,'#ffd23f',null);
+}
+// escudo (usa o arquivo do próprio jogo; sem ele, um escudo simples)
+let svBocaImg=null;
+function svBocaCrest(x,y,z,s){
+  if(!svBocaImg){svBocaImg=new Image();svBocaImg.src='escudos/argentina/boca-juniors.svg'}
+  svP(x,y,z);const cx=svX,cy=svY,k=svK*s;
+  if(svBocaImg.complete&&svBocaImg.naturalWidth>0){const h=k,w=h*svBocaImg.naturalWidth/svBocaImg.naturalHeight;g.drawImage(svBocaImg,cx-w/2,cy-h/2,w,h);return}
+  g.save();g.translate(cx,cy);g.scale(k/40,k/40);g.beginPath();g.moveTo(-17,-19);g.lineTo(17,-19);g.quadraticCurveTo(18,8,0,20);g.quadraticCurveTo(-18,8,-17,-19);
+  g.fillStyle=SV_BZ;g.fill();g.strokeStyle=SV_BY;g.lineWidth=2.5;g.stroke();g.fillStyle=SV_BY;g.fillRect(-16,-6,32,11);
+  g.fillStyle=SV_BZ;g.font='900 9px Trebuchet MS';g.textAlign='center';g.textBaseline='middle';g.fillText('CABJ',0,0);g.restore();g.textBaseline='alphabetic';
+}
+// lado do fundo: arquibancada baixa + prédio vertical de camarotes
+function svBocaWall(sp,rows,tm){
+  const own=svOwn(sp),x0=-30,x1=W+30,gol=svGol(),yw=-(rows.end.d),zb=rows.end.z;
+  const q=(a,b,za,zc,c,y)=>{const Y=y===undefined?yw:y;svQuad([a,Y,za],[b,Y,za],[b,Y,zc],[a,Y,zc]);g.fillStyle=c;g.fill()};
+  // fundo do prédio
+  const FL=4,fh=27,top=zb+FL*fh;
+  q(x0,x1,zb,top,'#0a1230');
+  // andares de camarotes: vidro iluminado, gente na sacada, divisórias e parapeito
+  const nb=Math.round((x1-x0)/82),bw=(x1-x0)/nb;
+  for(let f=0;f<FL;f++){const z=zb+f*fh;
+    for(let i=0;i<nb;i++){const a=x0+i*bw,h=(i*7+f*13)%11;
+      svP(a+bw/2,yw,z+fh/2);if(svX<-80||svX>VW+80)continue;
+      q(a+4,a+bw-4,z+9,z+fh-5,h<3?'#8d7a52':h<8?'#e8cf8e':'#33456e');
+      {svP(a+4,yw+3,z+23);const bx=svX,by=svY,bk=svK,bob=gol?Math.abs(Math.sin(tm*8+i+f))*2.5*bk:0;
+        g.drawImage(svBocaBox(own?'boca':'home',(i*3+f)%4),bx,by-bob,(bw-8)*bk,14*bk)}
+      q(a-2,a+2,z,z+fh,'#c7ccd8',yw+4)}
+    q(x0,x1,z,z+8,f%2?SV_BY:'#1747a8',yw+8);                  // laje/sacada: azul e amarelo alternados
+    q(x0,x1,z+13,z+14.4,'rgba(230,234,244,.75)',yw+9)}        // corrimão
+  // coroamento com o nome do clube e os escudos
+  q(x0,x1,top,top+32,SV_BZ);q(x0,x1,top,top+4,SV_BY);q(x0,x1,top+28,top+32,SV_BY);
+  for(const cx of [W*.2,W*.5,W*.8])svPlaneText('BOCA JUNIORS',[cx,yw,top+16],1,0,0,0,0,1,25,W*.22,SV_BY,null);
+  for(const cx of [W*.05,W*.35,W*.65,W*.95])svBocaCrest(cx,yw,top+16,26);
+  // mastros de refletores sobre o prédio
+  for(let x=W*.125;x<W;x+=W*.25){svP(x,yw,top+32);const ax=svX,ay=svY;svP(x,yw,top+62);g.strokeStyle='#8d95a8';g.lineWidth=Math.max(1,3*svK);g.beginPath();g.moveTo(ax,ay);g.lineTo(svX,svY);g.stroke();
+    q(x-24,x+24,top+58,top+70,'#fff6d8')}
+  // arquibancada baixa (platea) na frente do prédio
+  for(let ri=rows.length-1;ri>=0;ri--){const r=rows[ri];
+    svBocaRow([[x0,-r.d0,r.z0],[x1,-r.d0,r.z0],[x1,-r.d1,r.z1],[x0,-r.d1,r.z1]],svBocaPat(sp,own?'boca':'home',ri%2?SV_BY:SV_BZ),ri+3,tm,sp.crowd.dark+ri*.03,gol?3:0);
+    for(let u=W*.1;u<W;u+=W*.16){svQuad([u-5,-r.d0,r.z0+1],[u+5,-r.d0,r.z0+1],[u+5,-r.d1,r.z1+1],[u-5,-r.d1,r.z1+1]);g.fillStyle='rgba(230,234,244,.7)';g.fill()}}
+  const r0=rows[0];
+  q(x0,x1,0,r0.z0,sp.wall,-r0.d0);
+  svPlaneText(sp.sign,[W/2,-r0.d0,(r0.z0+10)/2],1,0,0,0,0,1,7,W*.45,'#f4f6fa',null);
+}
+// as duas torres com sacadas nas pontas do prédio, cada uma com seu telão
+function svBocaTowers(sp,rows){
+  const y=-20,yb=-(rows.end.d+10),top=rows.end.z+4*27+62;
+  for(const s of [0,1]){const X=x=>s?W-x:x,a=X(-170),b=X(-30);
+    svP(X(-30),y,0);const p=svX;svP(X(-170),yb,top);if(Math.max(p,svX)<-100||Math.min(p,svX)>VW+100)continue;
+    const face=(z0,z1,c)=>{svQuad([a,y,z0],[b,y,z0],[b,y,z1],[a,y,z1]);g.fillStyle=c;g.fill()};
+    svQuad([b,y,0],[b,yb,0],[b,yb,top],[b,y,top]);g.fillStyle='#081f55';g.fill();
+    face(0,top,SV_BZ);
+    for(let z=30;z<top-62;z+=28){face(z,z+20,'#d9b868');face(z-4,z+6,SV_BY);
+      for(let t=.2;t<1;t+=.2){const x=a+(b-a)*t;svQuad([x-2,y,z+6],[x+2,y,z+6],[x+2,y,z+20],[x-2,y,z+20]);g.fillStyle=SV_BZ;g.fill()}}
+    face(top-10,top,SV_BY);
+    svBocaScreen(X(-78),y+1,top-50,84,28);                      // pequeno e alto na torre: fica acima da bandeja
+  }
+}
+// alambrado alto colado no campo (desenhado depois das placas)
+function svBocaFence(){
+  for(const [n,pt] of [[W,(u,z)=>[u,-14,z]],[H,(u,z)=>[-14,u,z]],[H,(u,z)=>[W+14,u,z]]]){
+    g.strokeStyle='rgba(200,208,222,.28)';g.lineWidth=1;g.beginPath();
+    const line=(a,b)=>{svP(...a);g.moveTo(svX,svY);svP(...b);g.lineTo(svX,svY)};
+    for(let u=0;u<=n;u+=22)line(pt(u,14),pt(u,36));
+    for(const z of [20,28])line(pt(0,z),pt(n,z));g.stroke();
+    g.strokeStyle='rgba(225,230,242,.8)';g.lineWidth=1.6;g.beginPath();
+    for(let u=0;u<=n;u+=110)line(pt(u,0),pt(u,38));line(pt(0,37),pt(n,37));g.stroke();
+  }
+}
+// papelitos nas cores do mandante: bastante com a bola rolando e uma explosão no gol dele
+function svPapelitos(tm){
+  const gol=svGol(),n=gol?200:90,hc=(KIT&&KIT.vb)||'#12306f',h2=(KIT&&KIT.b&&KIT.b.c2)||'#f7c600',
+        cs=[hc,h2].map(c=>lum(c)<.4?svMx(c,'#ffffff',.42):c);        // cor escura clareia pra aparecer no gramado
+  const rnd=v=>{const q=Math.sin(v)*43758.5453;return q-Math.floor(q)},alt=VH+12;                        // cai pela tela inteira
+  for(let i=0;i<n;i++){const x=((rnd(i*12.9898+1)*VW+Math.sin(tm*1.3+i)*24-cam.x*.6)%VW+VW)%VW,y=(rnd(i*78.233+2)*alt+tm*(34+i%23))%alt-6;
+    g.fillStyle=cs[i%2];g.globalAlpha=.9;g.fillRect(x,y,3.8,2.4+Math.sin(tm*6+i)*1.7)}
+  g.globalAlpha=1;
+}
+function svBombonera(sp,tm,rows,far){
+  svBocaWall(sp,far,tm);
+  svBocaTowers(sp,far);
+  svBocaEnd('l',sp,rows,tm);svBocaEnd('r',sp,rows,tm);
+}
+
 // ---------- gol com rede ----------
 function svGoal(side){
   const xg=side?W-M:M,xb=side?xg+14:xg-14,y1=GY-GH/2,y2=GY+GH/2,zh=24,zb=20;
@@ -2350,6 +2540,7 @@ function svDraw(){
   // ----- arquibancadas (de trás para frente); setor visitante no canto direito do fundo -----
   if(CFG.estadio){
   if(sp.maraca)svMaracana(sp,rows,tm);
+  else if(sp.boca)svBombonera(sp,tm,rows,rE);
   else if(sp.round){svStandRound(sp,rows,tm);if(sp.roof)svRoofRound(sp,rows);else svRimRound(sp,rows)}
   else{
   const AW=sp.away;
@@ -2361,9 +2552,10 @@ function svDraw(){
     svStand('l',H,tm,sp,rE,AW?(AW.l||null):null);svDetails('l',H,sp,rE);if(spE.roof)svRoof('l',H,spE,rE);else svRim('l',H,spE,rE);
     svStand('r',H,tm,sp,rE,AW?(AW.r||null):{to:.10});svDetails('r',H,sp,rE);if(spE.roof)svRoof('r',H,spE,rE);else svRim('r',H,spE,rE);
   }}
-  if(sp.screens&&!sp.maraca)svScreens(sp,tm,rE);
+  if(sp.screens&&!sp.maraca&&!sp.boca)svScreens(sp,tm,rE);
   }
   if(CFG.placas){svBoards('f',tm,sp);svBoards('l',tm,sp);svBoards('r',tm,sp)}
+  if(sp.boca&&CFG.estadio)svBocaFence();
   // ----- gramado -----
   const NS=sp.stripes||18,sw=W/NS;
   for(let i=0;i<NS;i++){svQuad([i*sw,0,0],[(i+1)*sw+1,0,0],[(i+1)*sw+1,H,0],[i*sw,H,0]);g.fillStyle=i%2?sp.grass[0]:sp.grass[1];g.fill()}
@@ -2413,6 +2605,7 @@ function svDraw(){
       g.fillStyle=cs.charge>.95?'#ff4d4d':'#e8bd63';g.fillRect(sx-19*k,sy+14*k,38*k*cs.charge,5*k);g.fillStyle='rgba(255,255,255,.55)';g.fillRect(sx-19*k,sy+14*k,38*k*cs.charge,1.5*k)}
     if(mouseOn){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(ms.x,ms.y,9,0,7);g.moveTo(ms.x-14,ms.y);g.lineTo(ms.x+14,ms.y);g.moveTo(ms.x,ms.y-14);g.lineTo(ms.x,ms.y+14);g.stroke()}
   }
+  if(sp.boca&&CFG.anim&&CFG.publico)svPapelitos(tm);
   // ----- lado de baixo (mais perto da câmera): fica na frente de tudo -----
   if(CFG.placas)svBoards('n',tm,sp);
   if(CFG.radar){
