@@ -1446,7 +1446,7 @@ function updCam(){
   if(!fin(fx))fx=fin(c.x)?c.x:(fin(ball.x)?ball.x:W/2);
   if(!fin(fy))fy=fin(c.y)?c.y:(fin(ball.y)?ball.y:H/2);
   fy=Math.max(-200,Math.min(H+200,fy));
-  const tx=Math.max(SV.camX,Math.min(W-SV.camX,fx)),ty=H/2+(fy-H/2)*SV.follow;
+  const camX=(svCur&&svCur.sp.camX)||SV.camX,tx=Math.max(camX,Math.min(W-camX,fx)),ty=H/2+(fy-H/2)*SV.follow;
   if(snapCam||!fin(cam.x)||!fin(cam.y)){cam.x=tx;cam.y=ty;snapCam=false}else{cam.x+=(tx-cam.x)*.08;cam.y+=(ty-cam.y)*.08}
 }
 // ---------- helpers de caminho em perspectiva ----------
@@ -1563,6 +1563,14 @@ const SV_STADIUMS={
     crowd:{empty:.02,dark:0,row:.20,bg:'#0b2f7a'},
     sky:['#050a1e','#14265c','#5b4a78'],apron:'#24552f',apronFar:true,wall:'#08215c',walk:'#2b3552',
     grass:['#2f9048','#288240'],fog:'0,10,4',fogA:.28},
+  vila:{name:'Vila Belmiro',club:'Santos',vila:true,sc:1,d0:16,z0:6,camX:230,   // a câmera vai um pouco além pra mostrar o telão no muro norte
+    tiers:[{n:14,rd:10,rz:10}],                        // só referência de profundidade: o desenho está em svVila
+    screens:true,checker:false,stripes:18,
+    board:{type:'led',h:10,textAll:true,pal:['#f4f5f7','#111318'],texts:['SANTOS FC','VILA BELMIRO','FUT DA GALERA','JOGUE AGORA','2027']},
+    crowd:{empty:.04,dark:0,row:.22,bg:'#2a2d35'},
+    horizon:{kind:'santos',color:'#9a9da4',z:0},
+    sky:['#9aa6b6','#c4ccd6','#e4e7ea'],clouds:true,apron:'#2a7038',apronFar:true,wall:'#101114',walk:'#b9bcc2',
+    grass:['#32954a','#2a8541'],fog:'0,10,4',fogA:.18},
   oval:{name:'Estádio Oval',sc:.9,round:3,
     tiers:[{n:8,rd:15,rz:10},{w:22},{n:6,rd:15,rz:13}],
     roof:{fz:14,dep:150,rise:55,top:'#cfd5e0',fascia:'#f6f8fb',glow:.32},
@@ -1586,7 +1594,7 @@ const SV_STADIUMS={
     apron:'#3b7a47',wall:'#8c95a8',walk:'#aeb4c2',
     grass:['#3aa65a','#33994f'],fog:'255,255,255',fogA:.10}
 };
-const SV_IDS=['classico','caldeirao','moderno','varzea','diurno','oval','arredondado','neoquimica','fazendinha','morumbi','maracana','bombonera'];
+const SV_IDS=['classico','caldeirao','moderno','varzea','diurno','oval','arredondado','neoquimica','fazendinha','morumbi','maracana','bombonera','vila'];
 const svQS=(()=>{try{return new URLSearchParams(location.search).get('estadio')}catch(e){return null}})();
 let svOverride=null,svCur=null;
 function svSetStadium(id){svOverride=(id&&SV_STADIUMS[id])?id:null}
@@ -2298,6 +2306,7 @@ function svCityTex(H0){
   svCityCv=c;return c}
 function svHorizon(sp,rows){
   const e=rows.end,H0=sp.horizon;if(H0.kind==='rio'){svRio(sp,rows);return}
+  if(H0.kind==='santos'){svSantos(sp,rows);return}
   svP(W/2,-(e.d+10),H0.z==='top'?e.z:0);const by=svY;
   if(H0.kind==='city'){const cv=svCityTex(H0),off=(cam.x*.25)%1600;
     g.drawImage(cv,-off,by-cv.height+2);g.drawImage(cv,1600-off,by-cv.height+2);return}
@@ -2683,6 +2692,231 @@ function svBombonera(sp,tm,rows,far){
   svBocaEnd('l',sp,rows,tm);svBocaEnd('r',sp,rows,tm);
 }
 
+// ============================================================================
+// VILA BELMIRO (Santos): medidas tiradas de um modelo 3D do estádio (alturas
+// comprimidas pra caber na câmera) e cores tiradas de fotos.
+// Fundo = setor LESTE (o mais alto: anel branco, camarotes, anel preto com escadas
+// amarelas, galeria, faixa "SANTOS F.C.", cabines, cobertura e treliça de refletores).
+// Esquerda = NORTE (um anel só, baixo, com o placar). Direita = SUL (dois níveis,
+// topo em degraus; visitante no anel de cima). O setor oeste fica atrás da câmera.
+// ============================================================================
+const SV_VK='#17181d',SV_VW='#eef0f2',SV_VY='#f2c318';
+// caminhos (planta) de cada setor: cantos chanfrados. m = pra onde a arquibancada "cresce"
+function svVilaPath(pts){
+  const nrm=(a,b)=>{const x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y);return [y/l,-x/l]};
+  return pts.map((p,i)=>{const a=i?nrm(pts[i-1],p):null,b=i<pts.length-1?nrm(p,pts[i+1]):null;
+    if(!a||!b)return {p,m:a||b};
+    const k=1+a[0]*b[0]+a[1]*b[1];return {p,m:[(a[0]+b[0])/k,(a[1]+b[1])/k]}});
+}
+// os caminhos seguem da esquerda pra direita como visto do campo
+const SV_VE=svVilaPath([[96,0],[W-56,0]]),
+      SV_VN=svVilaPath([[0,H+70],[0,150],[38,58],[140,0]]),
+      SV_VS=svVilaPath([[W-100,0],[W-34,40],[W,120],[W,H+70]]);
+const svVilaPt=(P,i,t,d,z)=>{const A=P[i],B=P[i+1];
+  return [A.p[0]+A.m[0]*d+(B.p[0]+B.m[0]*d-A.p[0]-A.m[0]*d)*t,A.p[1]+A.m[1]*d+(B.p[1]+B.m[1]*d-A.p[1]-A.m[1]*d)*t,z]};
+// faixa do perfil (d0,z0)->(d1,z1) no trecho t0..t1 do segmento i
+function svVilaQ(P,i,d0,z0,d1,z1,fill,t0,t1){
+  const a=t0||0,b=t1===undefined?1:t1;
+  svQuad(svVilaPt(P,i,a,d0,z0),svVilaPt(P,i,b,d0,z0),svVilaPt(P,i,b,d1,z1),svVilaPt(P,i,a,d1,z1));
+  if(fill){g.fillStyle=fill;g.fill()}
+}
+const svVilaLen=(P,i)=>Math.hypot(P[i+1].p[0]-P[i].p[0],P[i+1].p[1]-P[i].p[1]);
+// cadeiras na cor do setor com parte da torcida sentada (as cadeiras continuam aparecendo)
+function svVilaPat(seat,who){
+  const away=who==='visit',c1=(KIT&&(away?KIT.vr:KIT.vb))||'#f5f5f5',k=away?KIT&&KIT.r:KIT&&KIT.b,c2=(k&&k.c2)||'#111111',
+        pct=mx()[away?'away':'home'],occ=pct===''?(away?.75:.5):pct*.0099,
+        name='vl_'+seat+who,key=seat+c1+c2+occ,cur=svPats[name];
+  if(cur&&cur.key===key)return cur.p;
+  const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
+  x.fillStyle=seat===SV_VW?'#8d919b':'#0d0e12';x.fillRect(0,0,256,128);
+  let s=away?991:5150+seat.charCodeAt(1)*13;const r=()=>(s=(s*1664525+1013904223)>>>0)/4294967296;
+  const pal=[c1,c1,c1,c2,c2,'#e9e9ef'],skin=['#e3b98f','#c88f66','#8d5a3b','#f2d3b3'];
+  for(let row=0;row<19;row++){const y=row*7+5;for(let col=0;col<52;col++){const px=col*5+2;
+    x.fillStyle=seat===SV_VW?'#f1f2f4':'#2c2e36';x.fillRect(px-2,y-3,4,4.6);
+    if(r()>occ)continue;
+    x.fillStyle=pal[(r()*pal.length)|0];x.fillRect(px-2.2,y-1.4,4.4,4.6);x.fillStyle=skin[(r()*4)|0];x.beginPath();x.arc(px,y-2.8,1.6,0,7);x.fill()}}
+  const p=g.createPattern(c,'repeat');svPats[name]={key,p,c,t:{}};return p;
+}
+// anel de cadeiras com degraus; escadas = cor das escadas; away = setor visitante
+function svVilaSeats(P,d0,z0,d1,z1,n,seat,stair,away,tm){
+  const fora=svGolFora();
+  for(let j=n-1;j>=0;j--){
+    const a=d0+(d1-d0)*j/n,b=d0+(d1-d0)*(j+1)/n,za=z0+(z1-z0)*j/n,zb=z0+(z1-z0)*(j+1)/n;
+    for(let i=0;i<P.length-1;i++){
+      // meio a meio: todo o SUL e a metade direita do LESTE viram visitante
+      const parts=mxHalf()&&P===SV_VS?[[0,1,true]]:mxHalf()&&P===SV_VE?[[0,.5,false],[.5,1,true]]:[[0,1,away]];
+      for(const [t0,t1,vis] of parts){
+        svVilaQ(P,i,a,za,b,zb,null,t0,t1);const k=svK,x=svX,y=svY,dy=(vis?fora:svGol())?Math.abs(Math.sin(tm*7+j*.7+i))*4*k:0;
+        svFillPat(svVilaPat(seat,vis?'visit':'home'),k,x,y-dy,j+1,tm,seat)}
+      svVilaQ(P,i,a,za,b,zb,'rgba(6,8,16,'+(j/n*.16).toFixed(3)+')');g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=1;g.stroke();
+    }
+  }
+  for(let i=0;i<P.length-1;i++){const L=svVilaLen(P,i),m=Math.max(0,Math.round(L/(P===SV_VE?270:300)));
+    for(let k=0;k<m;k++){const t=(k+.5)/m,w=7/L;svVilaQ(P,i,d0,z0+1,d1,z1+1,stair,t-w,t+w);
+      g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=1;g.stroke()}}
+}
+// parede/laje ao longo do caminho
+function svVilaBand(P,d0,z0,d1,z1,c){for(let i=0;i<P.length-1;i++)svVilaQ(P,i,d0,z0,d1,z1,c)}
+// guarda-corpo branco
+function svVilaRail(P,d,z,h){
+  g.strokeStyle='rgba(235,237,242,.9)';g.lineWidth=1.2;
+  for(let i=0;i<P.length-1;i++){const L=svVilaLen(P,i),m=Math.max(1,Math.round(L/26));g.beginPath();
+    const ln=(t0,z0,t1,z1)=>{svP(...svVilaPt(P,i,t0,d,z0));g.moveTo(svX,svY);svP(...svVilaPt(P,i,t1,d,z1));g.lineTo(svX,svY)};
+    ln(0,z+h,1,z+h);for(let k=0;k<=m;k++)ln(k/m,z,k/m,z+h);g.stroke()}
+}
+// vãos envidraçados (camarotes e cabines) com colunas e gente dentro
+function svVilaGlazing(P,d,z0,z1,bay,people,tm){
+  svVilaBand(P,d,z0,d,z1,'#1b222d');
+  const h=z1-z0;
+  for(let i=0;i<P.length-1;i++){const L=svVilaLen(P,i),m=Math.max(1,Math.round(L/bay));
+    for(let k=0;k<m;k++){const a=k/m,w=1/m;svP(...svVilaPt(P,i,a+w/2,d,z0));if(svX<-70||svX>VW+70)continue;
+      const c=(k*7+i*3)%9;svVilaQ(P,i,d,z0+h*.12,d,z1-h*.1,c<3?'#2b3545':c<6?'#6f8099':'#b9a878',a+w*.06,a+w*.94);
+      if(people)for(let j=0;j<3;j++){const t=a+w*(.2+j*.27);
+        svVilaQ(P,i,d,z0,d,z0+h*.42,(k+j)%3?SV_VW:'#101115',t-w*.08,t+w*.08);
+        svVilaQ(P,i,d,z0+h*.42,d,z0+h*.6,['#e3b98f','#c88f66','#8d5a3b'][(k+j)%3],t-w*.045,t+w*.045)}
+      svVilaQ(P,i,d,z0,d,z1,'#d7d9de',a-w*.04,a+w*.04)}}
+}
+const SV_VZ=.89;
+// setor LESTE
+function svVilaEast(tm){
+  const P=SV_VE,x0=P[0].p[0],x1=P[1].p[0];
+  // corte lateral do setor (fecha o vão nos cantos)
+  for(const x of [x0,x1]){g.beginPath();
+    [[16,0],[16,8],[64,37],[64,63],[72,72],[125,112],[142,112],[142,162],[176,162],[176,0]].forEach(([d,z],i)=>{svP(x,-d,z*SV_VZ);i?g.lineTo(svX,svY):g.moveTo(svX,svY)});
+    g.closePath();g.fillStyle='#a4a8b1';g.fill()}
+  // cobertura, parede de trás
+  svVilaBand(P,176,0,176,144,'#6d7078');
+  // treliça preta com a fileira de refletores, em cima da cobertura
+  g.strokeStyle='#15171d';
+  for(const [z,w] of [[148,3],[167,3]]){svP(x0,-134,z);g.lineWidth=w;g.beginPath();g.moveTo(svX,svY);svP(x1,-134,z);g.lineTo(svX,svY);g.stroke()}
+  for(let x=x0;x<=x1;x+=42){svP(x,-134,143);const ax=svX,ay=svY,k=svK;svP(x,-134,167);g.lineWidth=Math.max(1.2,3*k);g.beginPath();g.moveTo(ax,ay);g.lineTo(svX,svY);g.stroke();
+    g.fillStyle='#fffbe8';g.fillRect(svX-8*k,svY-6*k,16*k,8*k)}
+  // laje da cobertura
+  svVilaBand(P,126,144,176,148,'#a9adb6');svVilaBand(P,126,137,126,144,SV_VW);
+  // cabines envidraçadas
+  svVilaGlazing(P,136,125,138,54,false,tm);
+  // faixa branca com o nome
+  svVilaBand(P,134,112,134,126,SV_VW);
+  for(const [u,t,w] of [[.2,'SANTOS F.C.',360],[.52,'VILA BELMIRO',420],[.82,'SANTOS F.C.',360]])
+    svPlaneText(t,[x0+(x1-x0)*u,-134,119],1,0,0,0,0,1,15,w,SV_VK,null);
+  // galeria recuada com colunas
+  svVilaBand(P,142,100,142,112,'#14161c');
+  for(let x=x0+30;x<x1;x+=75)svQuad([x-3,-138,100],[x+3,-138,100],[x+3,-138,112],[x-3,-138,112]),g.fillStyle='#e3e5ea',g.fill();
+  svVilaBand(P,125,100,142,100,'#9a9ea8');
+  // anel superior: cadeiras pretas, escadas amarelas
+  svVilaSeats(P,72,64,125,100,6,SV_VK,SV_VY,false,tm);
+  svVilaRail(P,72,64,9);
+  svVilaBand(P,71,56,71,64,SV_VW);
+  // camarotes no meio
+  svVilaGlazing(P,76,41,56,46,true,tm);
+  svVilaBand(P,64,41,76,41,'#8f939d');
+  svVilaRail(P,64,41,9);
+  svVilaBand(P,64,33,64,41,SV_VW);
+  // anel inferior: cadeiras brancas
+  svVilaSeats(P,16,7,64,33,5,SV_VW,'#d9a915',false,tm);
+  svVilaBand(P,16,0,16,7,'#101115');
+}
+// setor NORTE: um anel baixo, mureta branca embaixo e em cima
+function svVilaNorth(tm){
+  const P=SV_VN,own=svOwn(SV_STADIUMS.vila);
+  svVilaBand(P,112,0,112,88,'#d8dade');
+  svVilaSeats(P,30,24,108,76,8,SV_VK,'#d9dbe0',false,tm);
+  svVilaBand(P,108,76,108,88,SV_VW);svVilaBand(P,108,88,118,88,'#b9bcc4');
+  svVilaBand(P,30,22,30,24,SV_VK);svVilaBand(P,16,22,30,22,'#aeb2ba');
+  svVilaBand(P,16,0,16,22,'#dfe1e5');svVilaBand(P,16,12,16,16,SV_VK);
+  svVilaRail(P,16,22,8);
+  if(own){ // faixa branca da Sangue Jovem, no trecho reto
+    const L=svVilaLen(P,0),A=(t,f)=>svVilaPt(P,0,t,30+78*f,24+52*f+2),d=78,dz=52,l=Math.hypot(d,dz);
+    for(const [t0,t1,txt] of [[.45,.93,'SANGUE JOVEM'],[.08,.40,'TORCIDA JOVEM']]){
+      svQuad(A(t0,.2),A(t1,.2),A(t1,.6),A(t0,.6));g.fillStyle=SV_VW;g.fill();g.strokeStyle=SV_VK;g.lineWidth=1.5;g.stroke();
+      const c=A((t0+t1)/2,.4);
+      svPlaneText(txt,c,0,-1,0,-d/l,0,dz/l,30,L*(t1-t0)*.88,'#0c0d10',null)}
+  }
+}
+// setor SUL: anel branco, camarotes, anel preto e topo em degraus
+function svVilaSouth(tm){
+  const P=SV_VS;
+  svVilaBand(P,112,0,112,104,'#c9ccd2');
+  // topo recortado em degraus
+  for(let i=0;i<P.length-1;i++){const m=Math.max(1,Math.round(svVilaLen(P,i)/170));
+    for(let k=0;k<m;k++){const h=110+[14,6,20,9][(k+i*2)%4];
+      svVilaQ(P,i,108,100,108,h,'#d6d8dd',k/m,(k+1)/m);svVilaQ(P,i,108,h,122,h,'#8d919b',k/m,(k+1)/m);
+      svVilaQ(P,i,108,h-5,108,h-2,SV_VK,k/m,(k+1)/m)}}
+  svVilaSeats(P,54,66,108,100,6,SV_VK,'#d9dbe0',true,tm);
+  svVilaRail(P,54,66,9);svVilaBand(P,53,57,53,66,SV_VW);
+  svPlaneText('DENTRO OU FORA DO ALÇAPÃO',[W+53,H*.42,61.5],0,1,0,0,0,1,9,H*.6,SV_VK,null);
+  svVilaGlazing(P,58,40,57,52,true,tm);
+  svVilaBand(P,46,40,58,40,'#8f939d');svVilaBand(P,46,32,46,40,SV_VW);
+  svVilaSeats(P,16,13,46,32,3,SV_VW,'#d9a915',false,tm);
+  svVilaBand(P,16,0,16,13,'#101115');
+}
+// torre branca com janelas nos cantos do fundo
+function svVilaTower(x,w,top){
+  const y=-150,q=(pts,c)=>{svQuad(...pts);g.fillStyle=c;g.fill()};
+  const sx=x<W/2?x+w:x;                                             // face lateral voltada pro campo
+  q([[sx,y,0],[sx,y-50,0],[sx,y-50,top],[sx,y,top]],'#9da1ab');
+  q([[x,y,0],[x+w,y,0],[x+w,y,top],[x,y,top]],'#e4e6ea');
+  for(let z=50;z<top-12;z+=24)q([[x+8,y,z],[x+w-8,y,z],[x+w-8,y,z+11],[x+8,y,z+11]],'#252d3a');
+  q([[x-4,y,top],[x+w+4,y,top],[x+w+4,y,top+6],[x-4,y,top+6]],'#8d919b');
+}
+function svVilaLamp(x,y,z0,z1){
+  svP(x,y,z0);const ax=svX,ay=svY;svP(x,y,z1);if(svX<-60||svX>VW+60)return;const k=svK;
+  g.strokeStyle='#b9bdc6';g.lineWidth=Math.max(1,3.5*k);g.beginPath();g.moveTo(ax,ay);g.lineTo(svX,svY);g.stroke();
+  g.fillStyle='#2a2e38';g.fillRect(svX-13*k,svY-10*k,26*k,11*k);g.fillStyle='#fffbe8';for(let i=0;i<3;i++)g.fillRect(svX+(-11+i*8)*k,svY-8*k,6*k,6*k);
+}
+// placar no alto do setor norte
+function svVilaScore(){
+  const x=-115,cy=H/2,y0=cy-120,y1=cy+120,zb=98,zt=168;          // centralizado, em cima do muro atrás da arquibancada
+  g.strokeStyle='#23262e';
+  for(const y of [y0+25,y1-25]){svP(x,y,88);const ax=svX,ay=svY,k=svK;svP(x,y,zb);g.lineWidth=Math.max(2,7*k);g.beginPath();g.moveTo(ax,ay);g.lineTo(svX,svY);g.stroke()}
+  svQuad([x,y0-7,zb-7],[x,y1+7,zb-7],[x,y1+7,zt+7],[x,y0-7,zt+7]);g.fillStyle='#14151a';g.fill();g.strokeStyle='#8d919b';g.lineWidth=1.2;g.stroke();
+  const ab=n=>(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCase();
+  svPlaneText('VILA BELMIRO',[x+.5,cy,zt-13],0,-1,0,0,0,1,19,(y1-y0)*.85,SV_VW,null);
+  svPlaneText(ab(KIT&&KIT.nb)+' '+(score?score[0]:0)+' x '+(score?score[1]:0)+' '+ab(KIT&&KIT.nr),[x+.5,cy,zb+22],0,-1,0,0,0,1,30,(y1-y0)*.9,'#ffd23f',null);
+}
+// rua e casas do bairro, visíveis por cima das arquibancadas baixas atrás dos gols
+function svVilaQuarteirao(dE){
+  for(const side of [0,1]){
+    const X=x=>side?W+x:-x,q=(pts,c)=>{svQuad(...pts);g.fillStyle=c;g.fill()},ground=(a,b,c)=>q([[X(a),-520,0],[X(b),-520,0],[X(b),H+320,0],[X(a),H+320,0]],c);
+    ground(dE,1800,'#70737a');ground(dE+14,dE+70,'#52555d');
+    let s=97+side*53;const r=()=>(s=(s*1664525+1013904223)>>>0)/4294967296;
+    for(let y=-dE+10;y<H+100;y+=92)for(let c=3;c>=0;c--){
+      const a=dE+88+c*105,b=a+70+r()*22,y1=y+62+r()*18,z=26+r()*30,wall=['#c9c5bd','#d8cbb0','#a9b4c2','#c7a89c'][(r()*4)|0],roof=r()<.6?'#a5533d':'#7d818b';
+      svP(X(a),y,0);if(svX<-200||svX>VW+200)continue;
+      q([[X(a),y,0],[X(a),y1,0],[X(a),y1,z],[X(a),y,z]],svMx(wall,'#05070e',.18));
+      q([[X(a),y1,0],[X(b),y1,0],[X(b),y1,z],[X(a),y1,z]],svMx(wall,'#05070e',.35));
+      q([[X(a),y,z],[X(b),y,z],[X(b),y1,z],[X(a),y1,z]],roof);
+    }
+  }
+}
+function svVila(sp,tm){
+  svVilaQuarteirao(122);
+  svVilaTower(20,100,150);svVilaTower(W-84,110,178);
+  svVilaEast(tm);
+  svVilaNorth(tm);
+  svVilaSouth(tm);
+  for(let i=0;i<3;i++)svVilaLamp(40+i*34,-118+i*-8,80,176+i%2*12);     // três postes no canto nordeste
+  svVilaScore();
+}
+// mureta baixa com vidro, no lugar do alambrado
+function svVilaGlass(){
+  for(const [n,pt] of [[W,(u,z)=>[u,-11,z]],[H,(u,z)=>[-11,u,z]],[H,(u,z)=>[W+11,u,z]]]){
+    svQuad(pt(0,10),pt(n,10),pt(n,19),pt(0,19));g.fillStyle='rgba(170,215,245,.16)';g.fill();
+    g.strokeStyle='rgba(232,240,250,.75)';g.lineWidth=1;g.beginPath();
+    const line=(a,b)=>{svP(...a);g.moveTo(svX,svY);svP(...b);g.lineTo(svX,svY)};
+    line(pt(0,19),pt(n,19));for(let u=0;u<=n;u+=55)line(pt(u,10),pt(u,19));g.stroke();
+  }
+}
+// horizonte de Santos: prédios altos e claros em volta, como nas fotos
+function svSantos(sp,rows){
+  svP(W/2,-240,150);const by=Math.max(svY,0)+16,off=-(cam.x-W/2)*.12;
+  let s=311;const r=()=>(s=(s*1664525+1013904223)>>>0)/4294967296;
+  for(let x=-140;x<1100;){const tall=r()<.2,w=tall?24+r()*16:18+r()*30,h=tall?34+r()*22:8+r()*12;
+    g.fillStyle=tall?(r()<.5?'#c9bba3':'#d6d2c8'):(r()<.5?'#9a9da4':'#b5afa6');g.fillRect(x+off,by-h,w,h+90);
+    g.fillStyle='rgba(60,72,92,.65)';for(let y=by-h+3;y<by+4;y+=5)for(let wx=x+3;wx<x+w-3;wx+=5)g.fillRect(wx+off,y,2.4,2.4);
+    x+=w+(tall?14+r()*30:2+r()*8)}
+}
+
 // ---------- gol com rede ----------
 function svGoal(side){
   const xg=side?W-M:M,xb=side?xg+14:xg-14,y1=GY-GH/2,y2=GY+GH/2,zh=24,zb=20;
@@ -2750,6 +2984,7 @@ function svScene(){
   if(sp.faz)svFazendinha(sp,rows,rE,tm);
   else if(sp.maraca)svMaracana(sp,rows,tm);
   else if(sp.boca)svBombonera(sp,tm,rows,rE);
+  else if(sp.vila)svVila(sp,tm);
   else if(sp.round){svStandRound(sp,rows,tm);if(sp.roof)svRoofRound(sp,rows);else svRimRound(sp,rows)}
   else{
   const AW=mxHalf()?{far:{from:.5},r:{from:0}}:sp.away;
@@ -2761,10 +2996,11 @@ function svScene(){
     svStand('l',H,tm,sp,rE,AW?(AW.l||null):null);svDetails('l',H,sp,rE);if(spE.roof)svRoof('l',H,spE,rE);else svRim('l',H,spE,rE);
     svStand('r',H,tm,sp,rE,AW?(AW.r||null):{to:.10});svDetails('r',H,sp,rE);if(spE.roof)svRoof('r',H,spE,rE);else svRim('r',H,spE,rE);
   }}
-  if(sp.screens&&!sp.maraca&&!sp.boca)svScreens(sp,tm,rE);
+  if(sp.screens&&!sp.maraca&&!sp.boca&&!sp.vila)svScreens(sp,tm,rE);
   }
   if(CFG.placas){svBoards('f',tm,sp);svBoards('l',tm,sp);svBoards('r',tm,sp)}
   if(sp.boca&&CFG.estadio)svBocaFence();
+  if(sp.vila&&CFG.estadio)svVilaGlass();
   // ----- gramado -----
   mxPitch(sp);
   // escurece/embaça o gramado distante (profundidade)
