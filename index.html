@@ -267,6 +267,31 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none;filter:none}
 @media(max-width:520px){.career-club-preview .club-badge{width:56px;min-width:56px;flex-basis:56px}.career-club-preview .club-badge .crest{width:52px!important;height:62px!important;max-width:52px;max-height:62px}}
 
 
+/* FDG 2027 · Modo Carreira · temporada, finanças e instalações */
+.cm-next{background:linear-gradient(145deg,#1b2e47,#0d1828);border:1px solid rgba(232,189,99,.4);padding:20px;margin-bottom:14px}
+.cm-next h3{margin:6px 0}
+.cm-vs{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;text-align:center;margin:14px 0 8px}
+.cm-vs>div{display:flex;flex-direction:column;align-items:center;gap:6px}.cm-vs .crest{width:54px;height:64px}
+.cm-vs>span{font-size:26px;font-weight:900;color:#e33145}.cm-vs small{color:#9eacbd;font-size:11px}
+.cm-news{font-size:12px;margin:0 0 8px;color:#c6d1e0;line-height:1.5}
+.cm-f{display:inline-block;min-width:20px;text-align:center;padding:2px 4px;margin-left:3px;border-radius:2px;font-size:10px;font-weight:900;color:#0b1522}
+.cm-fV{background:#5cbd72}.cm-fE{background:#c9b36a}.cm-fD{background:#dd6262}
+.cm-match{display:grid;grid-template-columns:1fr minmax(96px,auto) 1fr;gap:10px;font-size:12px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.cm-match span:first-child{text-align:right}.cm-match b{text-align:center}
+.cm-three,.cm-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.cm-groups{grid-template-columns:repeat(2,minmax(0,1fr))}.cm-groups>div{min-width:0}
+@media(max-width:900px){.cm-three,.cm-groups{grid-template-columns:1fr}}
+.cm-level{font-size:44px;font-weight:900;color:#f0d18b}.cm-level small{font-size:16px;color:#9eacbd}
+.cm-bar{height:6px;background:#0b1726;margin:8px 0 12px}.cm-bar i{display:block;height:100%;background:#b78a43}
+.cm-mini{padding:5px 9px!important;font-size:10px!important}
+.cm-z1{box-shadow:inset 3px 0 #e8bd63}.cm-z2{box-shadow:inset 3px 0 #5cbd72}.cm-z3{box-shadow:inset 3px 0 #dd6262}
+.cm-standings .cr-tablewrap{max-height:none}
+.career-screen,.career-content,.career-screen .career-panel,.career-grid>*{min-width:0}
+.career-grid,.cm-three,.cm-groups{grid-template-columns:minmax(0,1fr)}
+@media(min-width:901px){.career-grid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.cm-three{grid-template-columns:repeat(3,minmax(0,1fr))}.cm-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.career-screen .cr-scout,.career-screen .cr-scout select{min-width:0;max-width:100%}
+.cm-now td{background:rgba(232,189,99,.14)}
+.career-screen button:disabled{opacity:.45;cursor:default}
 /* FDG 2027 · Modo Carreira · Etapa 1: elencos e jogadores */
 .cr-m5{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:900px){.cr-m5{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -1473,7 +1498,7 @@ function cutEntrada(){
   }));
   ball.x=W/2;ball.y=GY;
   const h=awayNow()?selR:selB,v=awayNow()?selB:selR;
-  cutOpen({type:'in',all,h:TEAMS[h],v:TEAMS[v],comp:tourMatch?COMP[T.k].n+' · '+tourLabel():'Amistoso',
+  cutOpen({type:'in',all,h:TEAMS[h],v:TEAMS[v],comp:careerMatch?careerMatch.label:tourMatch?COMP[T.k].n+' · '+tourLabel():'Amistoso',
     title:TEAMS[h].name+'  ×  '+TEAMS[v].name,sub:'Os times entram em campo',hold:0,leave:false});
 }
 // ---------- comemorações ----------
@@ -1704,7 +1729,7 @@ const TV_LOGO={};for(const k in TV_LOGO_SRC){TV_LOGO[k]=new Image();TV_LOGO[k].s
 const tvLogoHTML=(kind,h)=>'<img src="'+TV_LOGO_SRC[kind]+'" alt="'+TV_NAMES[kind]+'" style="height:'+h+'px;width:auto;display:block">';
 function tvLogo(x,kind,cx,cy,h){const im=TV_LOGO[kind];if(!im.complete||!im.naturalWidth)return;const w=im.naturalWidth*h/im.naturalHeight;x.drawImage(im,cx-w/2,cy-h/2,w,h)}
 function tvApply(){
-  tvCur=tvResolve(tvPick,!OL&&tourMatch&&T?T.k:null);
+  tvCur=tvResolve(tvPick,!OL&&careerMatch?cmTv(careerMatch.um.c):!OL&&tourMatch&&T?T.k:null);
   if(OL)tvCur='padrao';
   const hud=document.getElementById('hud');hud.classList.remove('tv-padrao','tv-br','tv-cdb','tv-lib','tv-cl');
   hud.classList.add('tv-'+tvCur);
@@ -6232,7 +6257,7 @@ function crModal(html){
 }
 function crSeasonEndConfirm(){
   const exp=crSquad(CAREER.club).filter(p=>p.ln<0&&p.cend<=CAREER.season).sort((x,y)=>y.ovr-x.ovr);
-  const el=crModal('<h3 style="margin:0 0 10px">Encerrar a temporada '+CAREER.season+'?</h3><p class="cr-sub" style="line-height:1.6;margin:0 0 12px">Todos os jogadores do mundo envelhecem: os jovens evoluem, os veteranos perdem rendimento e alguns se aposentam. Empréstimos terminam, o mercado da IA roda 4 rodadas e as vagas restantes são repostas. Propostas pendentes expiram. <b>Esta ação não pode ser desfeita.</b></p>'
+  const el=crModal('<h3 style="margin:0 0 10px">Encerrar a temporada '+CAREER.season+'?</h3><p class="cr-sub" style="line-height:1.6;margin:0 0 12px">Todos os jogadores do mundo envelhecem: os jovens evoluem, os veteranos perdem rendimento e alguns se aposentam. Competições são arquivadas, metas e patrocínios são avaliados, empréstimos terminam, o mercado da IA roda 4 rodadas e as vagas restantes são repostas. Propostas pendentes expiram. <b>Esta ação não pode ser desfeita.</b></p>'
    +(exp.length?'<div class="career-list" style="margin-bottom:12px"><div class="career-list-item"><span class="career-muted">Contratos que vencem agora ('+exp.length+')</span></div>'+exp.slice(0,8).map(p=>'<div class="career-list-item"><span>'+p.n+' <span class="cr-muted">('+crPosLabel(p)+' · '+p.age+' anos)</span></span><b>OVR '+p.ovr+'</b></div>').join('')+(exp.length>8?'<div class="career-list-item"><span class="career-muted">e mais '+(exp.length-8)+'…</span></div>':'')+'</div>'
      +'<label style="display:flex;gap:10px;align-items:center;font-size:13px;margin-bottom:14px;cursor:pointer"><input type="checkbox" id="crAuto" checked style="width:auto"> Renovar automaticamente por salário de mercado (desmarque para renovar manualmente antes; quem não renovar sai como agente livre)</label>':'<p class="cr-sub" style="margin:0 0 14px">Nenhum contrato do seu elenco vence nesta temporada.</p>')
    +'<div class="career-actions"><button class="career-primary" id="crGo">Encerrar temporada</button><button class="career-secondary" id="crNo">Cancelar</button></div>');
@@ -6243,6 +6268,7 @@ async function crSeasonEnd(autoRenew){
   crModal('<h3 style="margin:0 0 8px">Processando a temporada…</h3><p class="cr-sub">Evolução, contratos, mercado de transferências e reposição de vagas em todos os clubes.</p>');
   await new Promise(r=>setTimeout(r,60));
   const season=CAREER.season,txFrom=CR_TX.length;
+  const res=await cmSeasonClose();CW_STR=new Map();
   const ctx={season,seed:CAREER.seed,nClubs:TEAMS.length,ctOf:c=>crFac(c).ct,rt:c=>TEAMS[c].rt,formation:c=>TEAMS[c].formation,country:c=>crClubCountry(TEAMS[c]),user:CAREER.club,autoRenew,tx:CR_TX,
     afterContracts:(P,rep)=>{
       CR_BY=crIndexByClub(P);
@@ -6259,9 +6285,8 @@ async function crSeasonEnd(autoRenew){
   CAREER.season=rep.season+1;CAREER.day=1;CAREER.round=0;CAREER.offers=[];
   crSetPlayers(CR_P);CR_UI.view=null;
   const seq={n:CAREER.offerSeq||0};crGenOffers(crX(0),CAREER.offers,seq);CAREER.offerSeq=seq.n;
-  const ok=await crSavePlayers();
-  crSyncFinance();
-  if(!ok)alert('Não foi possível salvar a nova temporada neste navegador.');
+  await cmSeasonOpen();
+  rep.res=res;
   crShowReport(rep);
 }
 function crShowReport(rep){
@@ -6275,6 +6300,7 @@ function crShowReport(rep){
   const wRet=rep.retired.slice().sort((a,b)=>b.ovr-a.ovr).slice(0,5);
   const k=rep.kinds||{};
   const el=crModal('<button class="cr-x" id="crClose" aria-label="Fechar">✕</button><div class="eyebrow">Temporada '+rep.season+' encerrada</div><h3 style="margin:4px 0 16px;font-size:24px">Começa a temporada '+(rep.season+1)+'</h3>'
+   +(rep.res?'<div class="career-list" style="margin-bottom:16px">'+item(rep.res.league,rep.res.pos+'º de '+rep.res.n)+item('Meta da diretoria',(rep.res.goalOk?'✅ Cumprida':'❌ Não cumprida')+' · '+rep.res.goalText)+item('Títulos',rep.res.titles.join(', ')||'Nenhum')+rep.res.sponsors.map(s=>item('Patrocínio',s)).join('')+item('Subiram para a Série A',rep.res.up.map(c=>TEAMS[c].name).join(', '))+item('Caíram para a Série B',rep.res.down.map(c=>TEAMS[c].name).join(', '))+'</div>':'')
    +'<div class="cr-cols"><div><h4>Seu clube · evoluções</h4><div class="career-list">'+li(up,x=>item(x.p.n+' <span class="cr-muted">('+x.p.age+' anos)</span>',x.from+' → '+x.p.ovr+' <span class="cr-d up">'+crDeltaTxt(x.d)+'</span>'))+'</div>'
    +'<h4 style="margin-top:16px">Seu clube · quedas</h4><div class="career-list">'+li(dn,x=>item(x.p.n+' <span class="cr-muted">('+x.p.age+' anos)</span>',x.from+' → '+x.p.ovr+' <span class="cr-d dn">'+crDeltaTxt(x.d)+'</span>'))+'</div>'
    +'<h4 style="margin-top:16px">Contratos encerrados (saíram do clube)</h4><div class="career-list">'+li(rep.expired||[],p=>item(p.n,crPosLabel(p)+' · OVR '+p.ovr))+'</div>'
@@ -6285,7 +6311,7 @@ function crShowReport(rep){
    +'<h4 style="margin-top:16px">Mercado de transferências</h4><div class="career-list">'+item('Compras e vendas entre clubes',k[0]||0)+item('Agentes livres contratados',k[2]||0)+item('Empréstimos',k[1]||0)+item('Contratos não renovados (viraram agentes livres)',k[3]||0)+item('Empréstimos encerrados',k[5]||0)+'</div>'
    +'<h4 style="margin-top:16px">Resumo</h4><div class="career-list">'+item('Aposentadorias no mundo',rep.retired.length)+item('Jovens que chegaram para repor vagas',rep.added.length)+item('Contratos renovados',rep.renewed)+'</div></div></div>'
    +'<div class="career-actions" style="margin-top:20px"><button class="career-primary" id="crOk">Continuar</button></div>');
-  const done=()=>{el.remove();showCareerHub('squad')};
+  const done=()=>{el.remove();showCareerHub('overview')};
   document.getElementById('crClose').onclick=done;document.getElementById('crOk').onclick=done;
 }
 function crHistoryPanel(){
@@ -6296,7 +6322,7 @@ function crHistoryPanel(){
 
 // ===== Etapa 3: interface de transferências =====
 let CR_TX=[];
-const CR_KIND=['Transferência','Empréstimo','Agente livre','Rescisão / fim de contrato','','Fim de empréstimo'];
+const CR_KIND=['Transferência','Empréstimo','Agente livre','Rescisão / fim de contrato','Promovido da base','Fim de empréstimo'];
 CR_UI.tr='market';CR_UI.note='';CR_UI.cur='squad';
 CR_UI.mk={pos:'ALL',q:'',min:0,age:45,fa:false,lg:'ALL',sk:'ovr',dir:-1};
 // contexto de mercado (compartilhado com o núcleo)
@@ -6323,7 +6349,7 @@ function crInitMarket(fresh){
   return changed;
 }
 const crUserFin=()=>{const sq=crSquad(CAREER.club);return{tb:CAREER.transferBudget,room:CAREER.wageBudget-crPayroll(sq),n:sq.length}};
-async function crPersist(){crSyncFinance();const ok=await crSavePlayers();if(!ok)alert('Não foi possível salvar esta operação neste navegador.')}
+async function crPersist(){CW_STR=new Map();crSyncFinance();const ok=await crSavePlayers();if(!ok)alert('Não foi possível salvar esta operação neste navegador.')}
 const crRefresh=()=>showCareerHub(CR_UI.cur||'squad');
 function crTags(p){let t='';if(p.ln>=0&&p.club===CAREER.club)t+='<span class="cr-tag">EMPRÉSTIMO</span>';if(p.tl)t+='<span class="cr-tag sale">À VENDA</span>';if(p.ll)t+='<span class="cr-tag">P/ EMPRÉSTIMO</span>';return t}
 function crMsg(R){
@@ -6447,7 +6473,7 @@ function crMarketList(){
     if(f.fa&&p.club!==-1)continue;
     if(f.pos!=='ALL'&&p.pos!==f.pos)continue;
     if(p.ovr<f.min||p.age>f.age)continue;
-    if(f.lg!=='ALL'&&(p.club<0||TEAMS[p.club].league!==f.lg))continue;
+    if(f.lg!=='ALL'&&(p.club<0||cwLeagueOf(p.club)!==f.lg))continue;
     if(q&&!(p.n.toLowerCase().includes(q)||CR_NATS[p.nat][0].toLowerCase().includes(q)||(p.club>=0&&TEAMS[p.club].name.toLowerCase().includes(q))))continue;
     L.push(p);
   }
@@ -6475,7 +6501,7 @@ function crOffersHTML(){
     return '<div class="cr-offer"><div><b>'+(o.kind==='sale'?'Compra':'Empréstimo')+'</b> · '+TEAMS[o.club].name+' quer <b>'+p.n+'</b> <span class="cr-muted">('+crPosLabel(p)+' · '+p.age+' anos · OVR '+p.ovr+')</span><br><span class="cr-sub">'+(o.kind==='sale'?'Oferta de '+crShort(o.fee)+' (valor de mercado '+crShort(p.val)+')':'Taxa de '+crShort(o.fee)+' · volta ao fim da temporada')+' · expira na rodada '+o.exp+'</span></div><div class="cr-actions" style="margin:0">'
       +'<button class="career-primary" data-oid="'+o.id+'" data-do="acc">Aceitar</button>'+(o.kind==='sale'?'<button class="career-secondary" data-oid="'+o.id+'" data-do="c15">Pedir +15%</button><button class="career-secondary" data-oid="'+o.id+'" data-do="c30">Pedir +30%</button>':'')+'<button class="career-secondary" data-oid="'+o.id+'" data-do="rej">Recusar</button></div></div>'}).join('');
   const listed=crSquad(me).filter(p=>p.tl||p.ll),lent=CR_P.filter(p=>!p.ret&&p.ln===me);
-  return '<h4 class="cr-h">Propostas recebidas ('+offs.length+')</h4>'+(cards||'<p class="cr-sub">Nenhuma proposta no momento. Avance a rodada de mercado, ou coloque jogadores à venda para atrair ofertas.</p>')
+  return '<h4 class="cr-h">Propostas recebidas ('+offs.length+')</h4>'+(cards||'<p class="cr-sub">Nenhuma proposta no momento. Siga o calendário, ou coloque jogadores à venda para atrair ofertas.</p>')
    +'<h4 class="cr-h">Seus jogadores na lista</h4><div class="career-list">'+(listed.length?listed.map(p=>item(p.n+' <span class="cr-muted">('+crPosLabel(p)+' · OVR '+p.ovr+')</span>',p.tl?'À venda':'Para empréstimo')).join(''):'<div class="career-list-item"><span class="career-muted">Nenhum</span></div>')+'</div>'
    +'<h4 class="cr-h">Emprestados por você</h4><div class="career-list">'+(lent.length?lent.map(p=>item(p.n+' <span class="cr-muted">('+crPosLabel(p)+' · OVR '+p.ovr+')</span>','no '+TEAMS[p.club].name)).join(''):'<div class="career-list-item"><span class="career-muted">Nenhum</span></div>')+'</div>';
 }
@@ -6496,7 +6522,7 @@ function crTransfersHTML(){
   const note=CR_UI.note?'<div class="cr-banner">'+CR_UI.note+'</div>':'';CR_UI.note='';
   const body=CR_UI.tr==='offers'?crOffersHTML():CR_UI.tr==='history'?crTxHTML():crMarketHTML();
   return note+'<div class="career-metrics cr-m5">'+m('Orçamento de transferências',crShort(fin.tb))+m('Folga salarial mensal',crShort(fin.room),fin.room<0?'#ff8f8f':'')+m('Elenco',fin.n+'/'+CR_MAX_SQUAD)+m('Caixa geral',crShort(CAREER.cash))+m('Rodada de mercado',CAREER.round)+'</div>'
-   +'<section class="career-panel" style="margin-top:14px"><div class="cr-tools"><div class="cr-chips" id="crSub">'+subs.map(s=>'<button data-sub="'+s[0]+'" class="'+(CR_UI.tr===s[0]?'on':'')+'">'+s[1]+'</button>').join('')+'</div><button class="career-secondary" id="crRound" style="margin-left:auto">Avançar rodada de mercado</button></div>'+body+'</section>';
+   +'<section class="career-panel" style="margin-top:14px"><div class="cr-tools"><div class="cr-chips" id="crSub">'+subs.map(s=>'<button data-sub="'+s[0]+'" class="'+(CR_UI.tr===s[0]?'on':'')+'">'+s[1]+'</button>').join('')+'</div><span class="cr-muted" style="margin-left:auto;font-size:11px">O mercado se move conforme o calendário avança</span></div>'+body+'</section>';
 }
 function crMkRender(){
   const T=crMarketTable(),tb=document.getElementById('mkTable');if(!tb)return;
@@ -6525,6 +6551,683 @@ function crBindTransfers(){
   }
 }
 
+// ===== Etapas 6 e 7: competições, calendário e simulação mundial =====
+// Ligas, copas, supercopas, continentais e Mundial de Clubes. Todo resultado é gerado uma única vez
+// (RNG derivado da semente da carreira) e gravado; abrir uma tabela nunca recalcula nada.
+// partida: [slot, mandante, visitante, gm, gv, penM, penV, fase]   (gm = -1 → ainda não jogada)
+const CW_L_SLOTS=58;
+let CW=null;                       // mundo da temporada atual
+const cwLeagueOf=c=>(CAREER&&CAREER.lg&&CAREER.lg[c]!=null)?CAREER.lg[c]:TEAMS[c].league;
+const cwClubsIn=lg=>TEAMS.map((t,i)=>i).filter(i=>cwLeagueOf(i)===lg);
+const CW_COUNTRY={'Brasileirão Série A':'Brasil','Brasileirão Série B':'Brasil','Premier League':'Inglaterra','La Liga':'Espanha','Serie A':'Itália','Bundesliga':'Alemanha','Ligue 1':'França','Liga Portugal':'Portugal','Eredivisie':'Holanda','Liga Argentina':'Argentina','Liga Uruguaia':'Uruguai','Liga Paraguaia':'Paraguai','Liga Chilena':'Chile','Liga Equatoriana':'Equador','Liga Colombiana':'Colômbia','MLS':'Estados Unidos','Liga MX':'México','Saudi Pro League':'Arábia Saudita','J1 League':'Japão','K League 1':'Coreia do Sul','A-League Men':'Austrália','Liga Nacional Guatemala':'Guatemala','New Zealand National League':'Nova Zelândia'};
+const CW_CUP_NAME={Brasil:'Copa do Brasil',Inglaterra:'FA Cup',Espanha:'Copa del Rey','Itália':'Coppa Italia',Alemanha:'DFB-Pokal','França':'Coupe de France',Portugal:'Taça de Portugal',Holanda:'KNVB Beker',Argentina:'Copa Argentina',Uruguai:'Copa Uruguay',Paraguai:'Copa Paraguay',Chile:'Copa Chile',Equador:'Copa Ecuador','Colômbia':'Copa Colombia','Estados Unidos':'US Open Cup','México':'Copa MX','Arábia Saudita':"King's Cup",'Japão':"Emperor's Cup",'Coreia do Sul':'Korea Cup','Austrália':'Australia Cup',Guatemala:'Copa de Guatemala','Nova Zelândia':'Chatham Cup'};
+const CW_CONT=[
+ {id:'lib',n:'Copa Libertadores',size:32,q:{'Brasileirão Série A':8,'Liga Argentina':7,'Liga Colombiana':4,'Liga Uruguaia':4,'Liga Paraguaia':3,'Liga Chilena':3,'Liga Equatoriana':3}},
+ {id:'sula',n:'Copa Sul-Americana',size:32,q:{'Brasileirão Série A':8,'Liga Argentina':8,'Liga Colombiana':3,'Liga Uruguaia':4,'Liga Paraguaia':3,'Liga Chilena':3,'Liga Equatoriana':3}},
+ {id:'cl',n:'Champions League',size:32,q:{'Premier League':5,'La Liga':5,'Serie A':5,'Bundesliga':5,'Ligue 1':5,'Liga Portugal':4,'Eredivisie':3}},
+ {id:'el',n:'Europa League',size:32,q:{'Premier League':5,'La Liga':5,'Serie A':5,'Bundesliga':5,'Ligue 1':5,'Liga Portugal':4,'Eredivisie':3}},
+ {id:'ccc',n:'Concacaf Champions Cup',size:16,q:{'MLS':7,'Liga MX':7,'Liga Nacional Guatemala':2}},
+ {id:'afc',n:'AFC Champions League',size:16,q:{'Saudi Pro League':6,'J1 League':6,'K League 1':4}},
+ {id:'ofc',n:'OFC Champions League',size:8,q:{'A-League Men':6,'New Zealand National League':2}}
+];
+// ----- linha do tempo da temporada -----
+const CW_MID=['G1','K1','G2','G3','K2','G4','G5','K3','G6','R1','R2','K4','Q1','Q2','K5','S1','S2','K6','F'];
+function cwTimeline(){
+  const T=['SC'];let m=0;
+  for(let l=0;l<CW_L_SLOTS;l++){T.push('L'+l);while(m<CW_MID.length&&Math.floor((m+1)*CW_L_SLOTS/(CW_MID.length+1))===l)T.push(CW_MID[m++])}
+  while(m<CW_MID.length)T.push(CW_MID[m++]);
+  T.push('W1','W2','W3');return T;
+}
+const CW_TL=cwTimeline(),CW_AT={};CW_TL.forEach((t,i)=>CW_AT[t]=i);
+const cwRng=(a,b)=>crRng(crHash(crHash(CAREER.seed,CAREER.season*4099+a),b+1));
+// ----- força dos clubes a partir do elenco real da carreira -----
+let CW_STR=new Map();
+function cwStr(c){let v=CW_STR.get(c);if(v===undefined){v=crClubStrength(crSquad(c),TEAMS[c].formation,TEAMS[c].rt);CW_STR.set(c,v)}return v}
+const cwByStr=list=>list.slice().sort((a,b)=>cwStr(b)-cwStr(a)||TEAMS[b].rt-TEAMS[a].rt||a-b);
+// ----- tabela de pontos corridos -----
+function cwTable(teams,fx){
+  const r=new Map();for(const c of teams)r.set(c,{c,j:0,v:0,e:0,d:0,gp:0,gc:0,p:0});
+  for(const m of fx){
+    if(m[3]<0)continue;const A=r.get(m[1]),B=r.get(m[2]);if(!A||!B)continue;
+    A.j++;B.j++;A.gp+=m[3];A.gc+=m[4];B.gp+=m[4];B.gc+=m[3];
+    if(m[3]>m[4]){A.v++;B.d++;A.p+=3}else if(m[3]<m[4]){B.v++;A.d++;B.p+=3}else{A.e++;B.e++;A.p++;B.p++}
+  }
+  return[...r.values()].sort((x,y)=>y.p-x.p||y.v-x.v||(y.gp-y.gc)-(x.gp-x.gc)||y.gp-x.gp||TEAMS[y.c].rt-TEAMS[x.c].rt||x.c-y.c);
+}
+// ----- geração das competições -----
+function cwRoundRobin(teams){
+  const a=teams.slice();if(a.length%2)a.push(-1);
+  const n=a.length,first=[];
+  for(let rd=0;rd<n-1;rd++){
+    const games=[];
+    for(let i=0;i<n/2;i++){let h=a[i],v=a[n-1-i];if(h<0||v<0)continue;if(i===0?rd%2:i%2){const t=h;h=v;v=t}games.push([h,v])}
+    first.push(games);a.splice(1,0,a.pop());
+  }
+  return first.concat(first.map(g=>g.map(x=>[x[1],x[0]])));
+}
+function cwMakeLeague(name,idx){
+  const teams=cwClubsIn(name),rounds=cwRoundRobin(crShuffle(teams.slice(),cwRng(idx,11)));
+  const fx=[];
+  rounds.forEach((g,r)=>{const slot=CW_AT['L'+Math.floor((r+.5)*CW_L_SLOTS/rounds.length)];for(const [h,v] of g)fx.push([slot,h,v,-1,-1,-1,-1,r+1])});
+  return{id:'L:'+name,n:name,t:'league',country:CW_COUNTRY[name],teams,fx,rounds:rounds.length,champ:-1,sc:{}};
+}
+const cwPow2=n=>{let p=1;while(p*2<=n)p*=2;return p};
+const cwStage=n=>n<=2?'Final':n<=4?'Semifinal':n<=8?'Quartas de final':n<=16?'Oitavas de final':n<=32?'16 avos de final':'Fase preliminar';
+function cwMakeCup(country,idx){
+  const teams=TEAMS.map((t,i)=>i).filter(i=>CW_COUNTRY[cwLeagueOf(i)]===country);
+  if(teams.length<2)return null;
+  const p=cwPow2(teams.length),nPre=teams.length-p,total=Math.round(Math.log2(p))+(nPre?1:0);
+  const c={id:'C:'+country,n:CW_CUP_NAME[country]||('Copa · '+country),t:'cup',country,teams,fx:[],champ:-1,sc:{},first:6-total,rd:0,alive:null};
+  const ord=cwByStr(teams),pre=nPre?ord.slice(ord.length-nPre*2):[];
+  c.bye=ord.slice(0,ord.length-pre.length);
+  cwCupRound(c,nPre?pre:c.bye);if(!nPre)c.bye=[];
+  return c;
+}
+function cwCupRound(c,ids){
+  const r=cwRng(crHash(cwIdHash(c.id),c.rd),5),o=crShuffle(ids.slice(),r),slot=CW_AT['K'+(c.first+c.rd+1)];
+  const label=(c.rd===0&&c.bye&&c.bye.length)?'Fase preliminar':cwStage(o.length);
+  for(let i=0;i+1<o.length;i+=2)c.fx.push([slot,o[i],o[i+1],-1,-1,-1,-1,label]);
+}
+function cwIdHash(s){let h=7;for(let i=0;i<s.length;i++)h=Math.imul(h,31)+s.charCodeAt(i)|0;return h>>>0}
+// classificados: 1ª temporada pela força; depois pela tabela da temporada anterior
+function cwQualified(def,taken){
+  const out=[];
+  const stored=CAREER.qual&&CAREER.qual[def.id];
+  if(stored){for(const c of stored)if(!taken.has(c)){out.push(c);taken.add(c)}}
+  else for(const lg in def.q){let n=def.q[lg];for(const c of cwByStr(cwClubsIn(lg))){if(!n)break;if(!taken.has(c)){out.push(c);taken.add(c);n--}}}
+  if(out.length<def.size){ // completa vagas com os melhores ainda livres das mesmas ligas
+    for(const c of cwByStr(TEAMS.map((t,i)=>i).filter(i=>def.q[cwLeagueOf(i)]))){if(out.length>=def.size)break;if(!taken.has(c)){out.push(c);taken.add(c)}}
+  }
+  return out.slice(0,def.size);
+}
+function cwMakeCont(def,teams,idx){
+  if(teams.length<def.size)return null;
+  const o=cwByStr(teams),ng=def.size/4,pots=[0,1,2,3].map(p=>crShuffle(o.slice(p*ng,(p+1)*ng),cwRng(idx,p+40)));
+  const groups=[];for(let g=0;g<ng;g++)groups.push(pots.map(p=>p[g]));
+  const fx=[];
+  groups.forEach((g,gi)=>cwRoundRobin(g).forEach((games,r)=>{for(const [h,v] of games)fx.push([CW_AT['G'+(r+1)],h,v,-1,-1,-1,-1,'G'+gi])}));
+  return{id:def.id,n:def.n,t:'cont',teams:o,groups,fx,champ:-1,runner:-1,sc:{},stage:'group'};
+}
+function cwMakeSuper(country,idx){
+  const lg=Object.keys(CW_COUNTRY).find(k=>CW_COUNTRY[k]===country),sup=CAREER.sup&&CAREER.sup[country];
+  let pair=sup?sup.slice():null;
+  if(!pair||pair.length<2){const o=cwByStr(cwClubsIn(lg));pair=[o[0],o[1]]}
+  return{id:'S:'+country,n:'Supercopa · '+country,t:'super',country,teams:pair,fx:[[CW_AT.SC,pair[0],pair[1],-1,-1,-1,-1,'Final']],champ:-1,sc:{}};
+}
+function cwBuildWorld(){
+  CW_STR=new Map();
+  CW={season:CAREER.season,slot:0,comps:[],st:{},uc:0};
+  LEAGUES.forEach((l,i)=>{if(cwClubsIn(l[0]).length>1)CW.comps.push(cwMakeLeague(l[0],i))});
+  [...new Set(Object.values(CW_COUNTRY))].forEach((c,i)=>{const s=cwMakeSuper(c,i),k=cwMakeCup(c,i);CW.comps.push(s);if(k)CW.comps.push(k)});
+  const taken=new Set();
+  CW_CONT.forEach((d,i)=>{const c=cwMakeCont(d,cwQualified(d,taken),200+i);if(c)CW.comps.push(c)});
+  CW.comps.push({id:'world',n:'Mundial de Clubes',t:'world',teams:[],fx:[],champ:-1,sc:{}});
+  CW.expected=cwExpectedMatches(CAREER.club);
+}
+// nº mínimo de jogos previstos para o clube (define a frequência das parcelas)
+function cwExpectedMatches(club){
+  let n=0;for(const c of CW.comps){if(!c.teams.includes(club))continue;if(c.t==='league')n+=c.rounds;else if(c.t==='cup')n+=2;else if(c.t==='cont')n+=6;else n+=1}
+  return Math.max(12,n);
+}
+// ----- simulação de uma partida -----
+function cwPois(l,r){const L=Math.exp(-l);let k=0,p=1;do{k++;p*=r()}while(p>L);return k-1}
+function cwGoals(h,v,r,neutral){
+  const d=(cwStr(h)-cwStr(v)+(neutral?0:2))/24;
+  return[cwPois(crClamp(1.3*Math.exp(d),.15,5),r),cwPois(crClamp((neutral?1.3:1.15)*Math.exp(-d),.12,5),r)];
+}
+function cwPens(a,b,r){
+  const win=r()<crClamp(.5+(cwStr(a)-cwStr(b))/60,.25,.75),w=3+Math.floor(r()*3),l=Math.max(0,w-1-Math.floor(r()*2));
+  return win?[w,l]:[l,w];
+}
+const CW_SCW={GK:.01,ZAG:.7,LAT:.8,MEI:1.8,ATA:3};
+const CW_ASW={GK:.05,ZAG:.5,LAT:2,MEI:4,ATA:2.2};
+function cwStat(pid){return CW.st[pid]||(CW.st[pid]=[0,0,0])}
+// escala os titulares e distribui gols e assistências
+function cwCredit(comp,club,goals,r){
+  const sq=crSquad(club),xi=crBestXI(sq,TEAMS[club].formation),on=sq.filter(p=>xi.has(p.id));
+  if(!on.length)return[];
+  for(const p of on)cwStat(p.id)[0]++;
+  const sc=on.map(p=>[p,CW_SCW[p.pos]*Math.exp((p.at[1]-70)/32)]),as=on.map(p=>[p,CW_ASW[p.pos]*Math.exp((p.at[2]-70)/20)]);
+  const out=[];
+  for(let i=0;i<goals;i++){
+    const p=crWeighted(sc,r);cwStat(p.id)[1]++;comp.sc[p.id]=(comp.sc[p.id]||0)+1;out.push(p);
+    if(r()<.72){const a=crWeighted(as,r);if(a!==p)cwStat(a.id)[2]++}
+  }
+  return out;
+}
+// a partida é a 2ª de um confronto de ida e volta?
+const cwIsLeg2=m=>/· volta$/.test(String(m[7]));
+function cwFirstLeg(comp,m){const base=String(m[7]).replace(' · volta',' · ida');return comp.fx.find(x=>x[7]===base&&x[1]===m[2]&&x[2]===m[1])}
+const cwNeutral=(comp,m)=>comp.t==='super'||comp.t==='world'||m[7]==='Final';
+const cwNeedsWinner=(comp,m)=>(comp.t==='cup'||comp.t==='super'||comp.t==='world'||(comp.t==='cont'&&!/^G\d/.test(m[7])&&!/· ida$/.test(m[7])));
+// grava o resultado (placar já conhecido) e decide pênaltis quando o confronto exige vencedor
+function cwFinishMatch(comp,m,gm,gv,r){
+  m[3]=gm;m[4]=gv;
+  if(cwNeedsWinner(comp,m)){
+    let a=gm,b=gv;
+    if(cwIsLeg2(m)){const f=cwFirstLeg(comp,m);a+=f[4];b+=f[3]}
+    if(a===b){const p=cwPens(m[1],m[2],r);m[5]=p[0];m[6]=p[1]}
+  }
+  const s1=cwCredit(comp,m[1],gm,r),s2=cwCredit(comp,m[2],gv,r);
+  return[s1,s2];
+}
+function cwSimMatch(comp,m,idx){
+  const r=cwRng(crHash(cwIdHash(comp.id),m[0]),idx);
+  const g=cwGoals(m[1],m[2],r,cwNeutral(comp,m));
+  return cwFinishMatch(comp,m,g[0],g[1],r);
+}
+// vencedor de um confronto eliminatório (m = jogo decisivo)
+function cwWinner(comp,m){
+  let a=m[3],b=m[4];
+  if(cwIsLeg2(m)){const f=cwFirstLeg(comp,m);a+=f[4];b+=f[3]}
+  if(a!==b)return a>b?m[1]:m[2];
+  return m[5]>m[6]?m[1]:m[2];
+}
+// ----- avanço das fases -----
+const CW_KO_SLOTS={16:['R1','R2'],8:['Q1','Q2'],4:['S1','S2'],2:['F']};
+function cwKoRound(comp,pairs){
+  const n=pairs.length*2,sl=CW_KO_SLOTS[n],label=cwStage(n);
+  for(const [a,b] of pairs){ // a = melhor campanha: decide em casa
+    if(sl.length===1)comp.fx.push([CW_AT[sl[0]],a,b,-1,-1,-1,-1,'Final']);
+    else{comp.fx.push([CW_AT[sl[0]],b,a,-1,-1,-1,-1,label+' · ida']);comp.fx.push([CW_AT[sl[1]],a,b,-1,-1,-1,-1,label+' · volta'])}
+  }
+}
+function cwProgress(slot){
+  const tok=CW_TL[slot],crowned=[];
+  for(const c of CW.comps){
+    if(c.champ>=0)continue;
+    if(c.t==='league'){
+      if(c.fx.every(m=>m[3]>=0)){c.champ=cwTable(c.teams,c.fx)[0].c;crowned.push(c)}
+      continue;
+    }
+    const now=c.fx.filter(m=>m[0]===slot);
+    if(c.t==='super'){if(now.length){c.champ=cwWinner(c,now[0]);crowned.push(c)}continue}
+    if(c.t==='cup'){
+      if(!now.length)continue;
+      const win=now.map(m=>cwWinner(c,m)),next=(c.rd===0&&c.bye&&c.bye.length)?c.bye.concat(win):win;
+      if(next.length===1){c.champ=next[0];c.runner=now[0][1]===next[0]?now[0][2]:now[0][1];crowned.push(c)}
+      else{c.rd++;cwCupRound(c,next);c.bye=[]}
+      continue;
+    }
+    if(c.t==='cont'){
+      if(c.stage==='group'&&tok==='G6'){
+        const q=c.groups.map((g,gi)=>cwTable(g,c.fx.filter(m=>m[7]==='G'+gi)).slice(0,2).map(x=>x.c));
+        const pairs=[];for(let i=0;i<q.length;i+=2){pairs.push([q[i][0],q[i+1][1]]);pairs.push([q[i+1][0],q[i][1]])}
+        // cruza as chaves para que líderes do mesmo par só se reencontrem mais tarde
+        const ord=pairs.filter((x,i)=>i%2===0).concat(pairs.filter((x,i)=>i%2===1));
+        c.stage='ko';cwKoRound(c,ord);
+      }else if(c.stage==='ko'&&now.length&&!/· ida$/.test(now[0][7])){
+        const win=now.map(m=>cwWinner(c,m));
+        if(win.length===1){c.champ=win[0];c.runner=now[0][1]===win[0]?now[0][2]:now[0][1];crowned.push(c)}
+        else{const pairs=[];for(let i=0;i+1<win.length;i+=2){const a=win[i],b=win[i+1];pairs.push(cwStr(a)>=cwStr(b)?[a,b]:[b,a])}cwKoRound(c,pairs)}
+      }
+      continue;
+    }
+    if(c.t==='world'&&now.length){
+      const win=now.map(m=>cwWinner(c,m));
+      if(win.length===1){c.champ=win[0];c.runner=now[0][1]===win[0]?now[0][2]:now[0][1];crowned.push(c)}
+      else{const sl=CW_AT['W'+(win.length===4?2:3)];for(let i=0;i<win.length;i+=2)c.fx.push([sl,win[i],win[i+1],-1,-1,-1,-1,cwStage(win.length)])}
+    }
+  }
+  // monta o Mundial assim que os continentais terminam
+  if(tok==='F'){
+    const w=CW.comps.find(c=>c.t==='world'),get=id=>CW.comps.find(c=>c.id===id)||{champ:-1,runner:-1};
+    const list=[get('cl').champ,get('lib').champ,get('ccc').champ,get('afc').champ,get('ofc').champ,get('cl').runner,get('lib').runner,get('el').champ].filter(x=>x>=0);
+    if(list.length===8){
+      w.teams=list;
+      for(const [a,b] of [[0,7],[3,4],[1,6],[2,5]])w.fx.push([CW_AT.W1,list[a],list[b],-1,-1,-1,-1,'Quartas de final']);
+    }
+  }
+  return crowned;
+}
+// partida do usuário neste slot (ainda não jogada)
+function cwUserMatch(slot){
+  for(const c of CW.comps){
+    if(!c.teams.includes(CAREER.club))continue;
+    for(const m of c.fx)if(m[0]===slot&&m[3]<0&&(m[1]===CAREER.club||m[2]===CAREER.club))return{c,m};
+  }
+  return null;
+}
+function cwSimSlot(slot,skip){
+  let i=0;
+  for(const c of CW.comps)for(const m of c.fx){i++;if(m[0]===slot&&m[3]<0&&m!==skip)cwSimMatch(c,m,i)}
+}
+const cwDone=()=>!CW||CW.slot>=CW_TL.length;
+const cwCompLabel=(c,m)=>c.n+' · '+(c.t==='league'?'Rodada '+m[7]:/^G\d/.test(m[7])?'Grupo '+String.fromCharCode(65+ +String(m[7]).slice(1)):m[7]);
+function cwLeagueComp(club){return CW.comps.find(c=>c.t==='league'&&c.teams.includes(club))}
+function cwLeaguePos(club){const c=cwLeagueComp(club);if(!c)return null;const t=cwTable(c.teams,c.fx),i=t.findIndex(x=>x.c===club);return{c,pos:i+1,row:t[i],n:t.length}}
+
+// ===== Etapa 4: finanças (bilheteria, patrocínios, premiações, investidores, dívidas e empréstimos) =====
+// Três recursos independentes: transferências, orçamento salarial (limite mensal, nunca é debitado) e caixa.
+// Valores provisórios — ajuste nas tabelas abaixo.
+const cfRound=v=>v<1e6?Math.round(v/1e4)*1e4:v<1e8?Math.round(v/1e5)*1e5:Math.round(v/1e6)*1e6;
+function cfLog(label,amount,to){
+  CAREER.ledger=CAREER.ledger||[];
+  CAREER.ledger.push([CAREER.season,label,Math.round(amount),to]);
+  if(CAREER.ledger.length>250)CAREER.ledger.splice(0,CAREER.ledger.length-250);
+}
+function cfNews(t){CAREER.news=CAREER.news||[];CAREER.news.unshift(t);if(CAREER.news.length>30)CAREER.news.length=30}
+function cfAdd(to,v,label){
+  if(!v)return;
+  if(to==='transfer')CAREER.transferBudget+=v;else if(to==='wage')CAREER.wageBudget+=v;else CAREER.cash+=v;
+  cfLog(label,v,to);
+}
+const CF_DEST_NAME={transfer:'Transferências',wage:'Salários (mensal)',cash:'Caixa geral'};
+// ----- bilheteria -----
+const CB_CAP=[8000,12000,16000,21000,26000,32000,38000,45000,53000,62000,72000,85000];
+function cfGate(comp,m){
+  const club=CAREER.club,rt=cwStr(club),cap=CB_CAP[crFac(club).est-1],opp=m[1]===club?m[2]:m[1];
+  const last=(CAREER.form||[]).slice(-5),form=last.length?last.reduce((s,x)=>s+(x==='V'?1:x==='E'?.4:0),0)/last.length:.5;
+  const big=comp.t==='cont'||m[7]==='Final'?1.2:comp.t==='cup'?1.05:1;
+  const fill=crClamp(.34+(rt-66)*.016+form*.2+(cwStr(opp)-75)*.006+(big-1)*.4,.2,1);
+  const crowd=Math.round(cap*fill),ticket=Math.round((18+Math.max(0,rt-66)*.85)*big);
+  return{crowd,value:cfRound(crowd*ticket)};
+}
+// ----- premiações (somente o campeão) -----
+const CF_PRIZE_LEAGUE={'Premier League':2e8,'La Liga':2e8,'Serie A':2e8,'Bundesliga':2e8,'Ligue 1':1.8e8,'Brasileirão Série A':1e8,'Liga Portugal':8e7,'Eredivisie':8e7,'Saudi Pro League':8e7,'Liga MX':6e7,'MLS':6e7,'Liga Argentina':4e7,'J1 League':4e7,'Brasileirão Série B':1.5e7};
+const CF_PRIZE_CONT={cl:4e8,el:1.5e8,lib:1.6e8,sula:5e7,ccc:6e7,afc:6e7,ofc:1e7};
+function cfPrizeValue(c){
+  if(c.t==='league')return CF_PRIZE_LEAGUE[c.n]||2e7;
+  if(c.t==='cont')return CF_PRIZE_CONT[c.id];
+  if(c.t==='world')return 2.5e8;
+  const lg=Object.keys(CW_COUNTRY).find(k=>CW_COUNTRY[k]===c.country),base=CF_PRIZE_LEAGUE[lg]||2e7;
+  return cfRound(base*(c.t==='cup'?.4:.08));
+}
+// divisão da premiação: 50% transferências, 20% salários (diluídos em 12 meses), 30% caixa
+function cfPayPrize(c){
+  const v=cfPrizeValue(c);
+  if(c.champ===CAREER.club){
+    cfAdd('transfer',cfRound(v*.5),'Premiação · '+c.n);
+    cfAdd('wage',cfRound(v*.2/12),'Premiação · '+c.n);
+    cfAdd('cash',cfRound(v*.3),'Premiação · '+c.n);
+    cfNews('🏆 Campeão: '+c.n+' — premiação de '+crShort(v)+' dividida entre os três recursos.');
+  }else if(c.champ>=0&&CAREER.ai){CAREER.ai.tb[c.champ]+=cfRound(v*.5);CAREER.ai.wb[c.champ]+=cfRound(v*.2/12)}
+}
+// ----- patrocínios -----
+const CF_SP_TYPES={master:['Patrocinador master',1,['Banco Aurora','Vértice Energia','NovaBet Global','Orbital Telecom','Grupo Atlas','Meridiano Pay']],
+  material:['Material esportivo',.8,['Kairo Sport','Falcon Athletic','Triton Wear','Ápice Sports','Lynx Gear']],
+  secundario:['Patrocinador secundário',.35,['Frota Sul Logística','Verde Vale Alimentos','Pixel Seguros','Âncora Bank','Solaris Bebidas']],
+  placas:['Publicidade no estádio',.25,['Rede Horizonte','Cimentos Forte','Mercado Primo','AutoPrime','Clínica Vital']],
+  naming:['Naming rights do estádio',.45,['Arena Quantum','Arena Boreal','Arena Zênite','Arena Cobalto']]};
+const CF_SP_DEST={transfer:['Somente transferências',{transfer:1}],wage:['Somente salários',{wage:1}],cash:['Principalmente caixa',{cash:.8,transfer:.2}],split:['Dividido nos três',{transfer:.4,wage:.3,cash:.3}]};
+const cfGoalText=g=>g.k==='none'?'Sem meta':g.k==='pos'?'Terminar no top '+g.n+' da liga':g.k==='title'?'Conquistar ao menos um título':'Classificar-se para competição continental';
+function cfSpBase(){const rt=cwStr(CAREER.club);return 4e6*Math.exp(.165*(rt-70))}
+function cfRandomGoal(r){
+  const lp=cwLeagueComp(CAREER.club),n=lp?lp.teams.length:20,rank=cwByStr(cwClubsIn(cwLeagueOf(CAREER.club))).indexOf(CAREER.club)+1;
+  const q=r(),target=crClamp(rank+Math.floor(r()*4),1,Math.max(1,n-4));
+  return q<.3?{k:'none'}:q<.72?{k:'pos',n:target}:q<.86?{k:'title'}:{k:'cont'};
+}
+const CF_GOAL_MUL={none:.82,pos:1,cont:1.12,title:1.3};
+function cfMakeOffer(type,r){
+  const T=CF_SP_TYPES[type],goal=cfRandomGoal(r),years=1+Math.floor(r()*4);
+  const val=cfRound(cfSpBase()*T[1]*CF_GOAL_MUL[goal.k]*(.82+r()*.36)*(type==='naming'?.6+crFac(CAREER.club).est*.06:1));
+  CAREER.spSeq=(CAREER.spSeq||0)+1;
+  return{id:CAREER.spSeq,type,name:crPick(T[2],r),val,years,goal,dest:crPick(Object.keys(CF_SP_DEST),r),tries:0};
+}
+const cfSpFree=type=>!(CAREER.sp||[]).some(s=>s.type===type);
+function cfSeasonOffers(){
+  const r=cwRng(77,3);CAREER.spOffers=[];CAREER.spSearch=3;
+  for(const type in CF_SP_TYPES){
+    if(!cfSpFree(type)||(type==='naming'&&crFac(CAREER.club).est<4))continue;
+    CAREER.spOffers.push(cfMakeOffer(type,r));
+  }
+}
+function cfSearchSponsor(type){
+  if(!(CAREER.spSearch>0)||!cfSpFree(type))return null;
+  if(type==='naming'&&crFac(CAREER.club).est<4)return null;
+  CAREER.spSearch--;
+  const r=cwRng(78,CAREER.spSeq||0),o=cfMakeOffer(type,r);CAREER.spOffers.push(o);return o;
+}
+function cfPaySponsor(s){
+  const mul=s.cut?.7:1;s.cut=false;
+  const split=CF_SP_DEST[s.dest][1],v=cfRound(s.val*mul);
+  for(const k in split){
+    const part=cfRound(v*split[k]);
+    if(k==='wage'){const m=cfRound(part/12);s.wageAdd=m;cfAdd('wage',m,'Patrocínio · '+s.name)}
+    else cfAdd(k,part,'Patrocínio · '+s.name);
+  }
+}
+// negociação: ask = {pct: aumento pedido, years, dest}
+function cfNegotiate(id,ask){
+  const o=(CAREER.spOffers||[]).find(x=>x.id===id);if(!o)return'gone';
+  const r=cwRng(79,id*17+o.tries);o.tries++;
+  const chance=crClamp(.95-ask.pct*2.6-Math.abs(ask.years-o.years)*.08-(o.tries-1)*.15,.04,.97);
+  if(r()<chance){o.val=cfRound(o.val*(1+ask.pct));o.years=ask.years;o.dest=ask.dest;return cfSign(id)}
+  if(o.tries>=3){CAREER.spOffers=CAREER.spOffers.filter(x=>x.id!==id);return'quit'}
+  return'no';
+}
+function cfSign(id){
+  const o=(CAREER.spOffers||[]).find(x=>x.id===id);if(!o||!cfSpFree(o.type))return'gone';
+  CAREER.sp=CAREER.sp||[];const s=Object.assign({},o,{left:o.years});delete s.tries;
+  CAREER.sp.push(s);CAREER.spOffers=CAREER.spOffers.filter(x=>x.type!==o.type);
+  cfPaySponsor(s);cfNews('Contrato assinado com '+s.name+' ('+CF_SP_TYPES[s.type][0]+').');
+  return'ok';
+}
+// fim da temporada: confere metas, aplica penalidades e encerra contratos vencidos
+function cfCloseSponsors(res){
+  const out=[];
+  CAREER.sp=(CAREER.sp||[]).filter(s=>{
+    const g=s.goal,ok=g.k==='none'||(g.k==='pos'&&res.pos<=g.n)||(g.k==='title'&&res.titles.length>0)||(g.k==='cont'&&res.cont);
+    if(s.wageAdd){CAREER.wageBudget-=s.wageAdd;s.wageAdd=0}
+    s.left--;
+    if(!ok){
+      if(s.left>0){s.cut=true;out.push(s.name+': meta não cumprida — próximo pagamento 30% menor.')}
+      else{const fine=cfRound(s.val*.15);cfAdd('cash',-fine,'Multa · '+s.name);out.push(s.name+': meta não cumprida — multa de '+crShort(fine)+'.')}
+    }else if(g.k!=='none')out.push(s.name+': meta cumprida.');
+    if(s.left<=0)out.push('Contrato com '+s.name+' encerrado.');
+    return s.left>0;
+  });
+  return out;
+}
+// ----- investidores -----
+function cfMaybeInvestor(){
+  const r=cwRng(80,9);CAREER.investor=null;
+  if(r()>.3)return;
+  const to=crPick(['transfer','cash','cash'],r),val=cfRound(cfSpBase()*(.6+r()*1.2));
+  CAREER.investor={name:crPick(['Fundo Pioneiro','Consórcio Vale Azul','Capital Horizonte','Grupo Sete Mares'],r),to,val};
+}
+// ----- dívidas e empréstimos -----
+const cfDebtTotal=()=>(CAREER.debts||[]).reduce((s,d)=>s+d.bal,0)+(CAREER.arrears||0);
+const cfParcel=(p,i,n)=>i>0?Math.ceil(p*i/(1-Math.pow(1+i,-n))):Math.ceil(p/n);
+function cfRevenueEstimate(){
+  const cap=CB_CAP[crFac(CAREER.club).est-1],rt=cwStr(CAREER.club);
+  return cfSpBase()*2.4+cap*.7*(18+Math.max(0,rt-66)*.85)*22+15e6;
+}
+const cfLimit=()=>Math.max(0,cfRound(cfRevenueEstimate()*1.5-cfDebtTotal()));
+function cfRate(){ // juros por parcela, conforme a saúde financeira
+  const load=cfDebtTotal()/Math.max(1,cfRevenueEstimate());
+  return Math.round(crClamp(.008+load*.008+(CAREER.arrears?0.007:0)-(CAREER.cash>cfDebtTotal()?.002:0),.006,.03)*10000)/10000;
+}
+function cfNewDebt(creditor,principal,rate,n,purpose){
+  CAREER.debtSeq=(CAREER.debtSeq||0)+1;
+  return{id:CAREER.debtSeq,creditor,principal,rate,n,left:n,parcel:cfParcel(principal,rate,n),bal:principal,purpose};
+}
+function cfTakeLoan(amount,n,purpose){
+  if(CAREER.arrears>0)return'arrears';
+  if(!(amount>0)||amount>cfLimit())return'limit';
+  const bank=['Banco Aurora','Banco Meridiano','Cooperativa do Esporte','Banco Atlas'][(CAREER.debtSeq||0)%4];
+  const d=cfNewDebt(bank,amount,cfRate(),n,purpose);
+  if(purpose==='wage'){d.wageAdd=cfRound(amount/n);cfAdd('wage',d.wageAdd,'Empréstimo · '+bank)}
+  else cfAdd(purpose,amount,'Empréstimo · '+bank);
+  CAREER.debts.push(d);return'ok';
+}
+const cfRenegRate=d=>Math.round((d.rate+.0015)*10000)/10000;
+function cfRenegotiate(id,n){
+  const d=CAREER.debts.find(x=>x.id===id);if(!d||n<=d.left)return false;
+  d.bal=Math.ceil(d.bal*1.02);d.rate=cfRenegRate(d);d.n=n;d.left=n;d.parcel=cfParcel(d.bal,d.rate,n);return true;
+}
+function cfPayOff(id){
+  const d=CAREER.debts.find(x=>x.id===id);if(!d||CAREER.cash<d.bal)return false;
+  cfAdd('cash',-d.bal,'Quitação · '+d.creditor);cfEndDebt(d);return true;
+}
+function cfEndDebt(d){if(d.wageAdd){CAREER.wageBudget-=d.wageAdd;d.wageAdd=0}CAREER.debts=CAREER.debts.filter(x=>x!==d)}
+// paga UMA parcela de cada dívida; o que o caixa não cobrir vira atraso com multa de 2%
+function cfInstallment(){
+  if(CAREER.arrears>0&&CAREER.cash>0){const v=Math.min(CAREER.cash,CAREER.arrears);CAREER.cash-=v;CAREER.arrears-=v;cfLog('Parcelas em atraso',-v,'cash')}
+  let missed=0;
+  for(const d of CAREER.debts.slice()){
+    const juros=Math.round(d.bal*d.rate),due=d.left<=1?d.bal+juros:Math.min(d.parcel,d.bal+juros);
+    const paid=Math.max(0,Math.min(CAREER.cash,due));
+    if(paid)cfAdd('cash',-paid,'Parcela · '+d.creditor);
+    if(paid<due)missed+=Math.ceil((due-paid)*1.02);
+    d.bal=Math.max(0,d.bal+juros-due);d.left--;
+    if(d.left<=0||d.bal<=0)cfEndDebt(d);
+  }
+  if(missed){CAREER.arrears=(CAREER.arrears||0)+missed;cfNews('⚠️ Caixa insuficiente: '+crShort(missed)+' em parcelas atrasadas. Obras e novos empréstimos ficam bloqueados.')}
+}
+// parcelas por temporada: 12, uma a cada (jogos previstos ÷ 12) partidas do clube
+function cfTickInstallments(final){
+  const due=final?12:Math.min(12,Math.floor(CW.uc*12/CW.expected));
+  while((CAREER.paidN||0)<due){CAREER.paidN=(CAREER.paidN||0)+1;cfInstallment()}
+}
+
+// ===== Etapa 5: instalações (CT, categorias de base e estádio — 12 níveis) =====
+const CI={ct:['Centro de treinamento',1.5e6],base:['Categorias de base',1.2e6],est:['Estádio',3e6]};
+const ciCost=(k,lv)=>cfRound(CI[k][1]*Math.pow(1.5,lv-1));   // custo para sair do nível lv
+const ciTime=lv=>4+lv*2;                                      // duração em datas do calendário
+function ciStart(k){
+  const lv=crFac(CAREER.club)[k];
+  CAREER.works=CAREER.works||{};
+  if(lv>=12)return'max';if(CAREER.works[k])return'busy';if(CAREER.arrears>0)return'arrears';
+  const c=ciCost(k,lv);if(CAREER.cash<c)return'cash';
+  cfAdd('cash',-c,'Obra · '+CI[k][0]+' nível '+(lv+1));
+  CAREER.works[k]={left:ciTime(lv),total:ciTime(lv)};return'ok';
+}
+function ciTick(){
+  for(const k in CAREER.works||{}){
+    const w=CAREER.works[k];
+    if(--w.left<=0){const f=crFac(CAREER.club);f[k]=Math.min(12,f[k]+1);delete CAREER.works[k];cfNews('🏗️ Obra concluída: '+CI[k][0]+' agora é nível '+f[k]+'.')}
+  }
+}
+// ----- categorias de base -----
+const ciYouthEvery=lv=>Math.max(5,21-lv);   // datas entre revelações
+const CI_YOUTH_MAX=8;
+function ciMaxId(){let id=0;for(const p of CR_P)if(p.id>id)id=p.id;for(const p of CAREER.youth||[])if(p.id>id)id=p.id;return id}
+function ciReveal(){
+  const lv=crFac(CAREER.club).base,club=CAREER.club,r=cwRng(90,CW.slot),rn=cwRng(91,CW.slot);
+  CAREER.youth=CAREER.youth||[];
+  const used=new Set();for(const p of CR_P)if(!p.ret)used.add(p.n);for(const p of CAREER.youth)used.add(p.n);
+  const pos=crPick(['GK','ZAG','ZAG','LAT','LAT','MEI','MEI','MEI','ATA','ATA'],r);
+  const p=crNewPlayer({club,pos,side:pos==='LAT'?(r()<.5?'E':'D'):'',r,rn,used,id:ciMaxId()+1,ns:CAREER.season,country:crClubCountry(TEAMS[club]),anchor:TEAMS[club].rt+(lv-7)*1.5,fa:false});
+  p.age=Math.min(p.age,18);p.val=crValue(p.ovr,p.pot,p.age,p.pos);
+  CAREER.youth.push(p);
+  if(CAREER.youth.length>CI_YOUTH_MAX){CAREER.youth.sort((a,b)=>b.pot-a.pot);CAREER.youth.length=CI_YOUTH_MAX}
+  cfNews('🌱 A base revelou '+p.n+' ('+crPosLabel(p)+', '+p.age+' anos, POT '+p.pot+').');
+}
+function ciPromote(id){
+  const y=(CAREER.youth||[]).find(p=>p.id===id);if(!y)return'gone';
+  if(crSquad(CAREER.club).length>=CR_MAX_SQUAD)return'squad';
+  if(crPayroll(crSquad(CAREER.club))+y.sal>CAREER.wageBudget)return'wage';
+  CAREER.youth=CAREER.youth.filter(p=>p!==y);
+  y.id=ciMaxId()+1;y.club=CAREER.club;y.cend=CAREER.season+2;CR_P.push(y);
+  CR_TX.push([CAREER.season,CAREER.round,y.id,-1,CAREER.club,4,0,y.sal]);
+  crSetPlayers(CR_P);CW_STR.delete(CAREER.club);return'ok';
+}
+function ciYouthNewSeason(){
+  const r=cwRng(92,1);
+  CAREER.youth=(CAREER.youth||[]).filter(p=>{
+    p.age++;if(p.age>19){cfNews(p.n+' estourou a idade da base e deixou o clube.');return false}
+    crApplyDelta(p,Math.max(0,(p.pot-p.ovr)*.25+crGauss(r)),r);p.ovr=Math.min(p.ovr,p.pot);p.val=crValue(p.ovr,p.pot,p.age,p.pos);return true;
+  });
+}
+// clubes da IA também investem: parte deles sobe um nível a cada temporada
+function ciAiUpgrade(){
+  const r=cwRng(93,5);
+  for(let c=0;c<TEAMS.length;c++){
+    if(c===CAREER.club||r()>.12)continue;
+    const f=crFac(c),k=crPick(['ct','base','est'],r);if(f[k]<12&&f[k]<crFacInit(TEAMS[c].rt)[k]+3)f[k]++;
+  }
+}
+
+// ===== Fluxo da temporada: salvar, avançar, jogar e encerrar =====
+let careerMatch=null;   // partida de carreira em andamento
+async function cmSave(){
+  crSyncFinance();
+  const a=await crSavePlayers(),b=await crKvSet('world:'+CAREER.id,CW);
+  CAREER.debt=cfDebtTotal();saveCareer();
+  if(!a||!b)alert('Não foi possível salvar a carreira neste navegador.');
+  return a&&b;
+}
+function cmInitFinance(){
+  if(CAREER.debts)return;
+  CAREER.debts=[];CAREER.arrears=0;CAREER.paidN=0;
+  if(CAREER.debt>0)CAREER.debts.push(cfNewDebt('Dívida herdada',CAREER.debt,.006,120,'inherited'));
+  CAREER.sp=[];CAREER.spOffers=[];CAREER.spSearch=3;CAREER.ledger=[];CAREER.news=[];CAREER.youth=[];CAREER.works={};CAREER.form=[];CAREER.record=[0,0,0,0,0];CAREER.titles=[];
+}
+function cmNewSeasonSetup(){
+  cwBuildWorld();CAREER.paidN=0;CAREER.form=[];CAREER.record=[0,0,0,0,0];
+  for(const s of CAREER.sp.slice())cfPaySponsor(s);
+  cfSeasonOffers();cfMaybeInvestor();
+}
+async function cmEnsureWorld(){
+  cmInitFinance();
+  if(CW&&CW.id===CAREER.id&&CW.season===CAREER.season)return;
+  CW_STR=new Map();
+  const rec=await crKvGet('world:'+CAREER.id);
+  if(rec&&rec.season===CAREER.season){CW=rec;CW.id=CAREER.id;return}
+  cwBuildWorld();CW.id=CAREER.id;
+  if(!CAREER.spOffers.length&&!CAREER.sp.length)cfSeasonOffers();
+  cmAdvance();await cmSave();
+}
+// tudo o que acontece depois que uma data do calendário é concluída
+function cmCloseSlot(){
+  const slot=CW.slot;
+  for(const c of cwProgress(slot)){
+    cfPayPrize(c);
+    if(c.champ===CAREER.club)CAREER.titles.push([CAREER.season,c.n]);
+  }
+  ciTick();
+  if((slot+1)%ciYouthEvery(crFac(CAREER.club).base)===0)ciReveal();
+  if(slot%7===6){ // rodada de mercado
+    CAREER.round++;const X=crX(CAREER.round);
+    crAiRound(X,CR_P,crAiLists(X,CR_P));
+    CAREER.offers=(CAREER.offers||[]).filter(o=>o.exp>=CAREER.round&&CR_P.some(p=>p.id===o.pid&&p.club===CAREER.club&&p.ln<0));
+    const n0=CAREER.offers.length,seq={n:CAREER.offerSeq||0};crGenOffers(X,CAREER.offers,seq);CAREER.offerSeq=seq.n;
+    if(CAREER.offers.length>n0)cfNews('📩 '+(CAREER.offers.length-n0)+' nova(s) proposta(s) pelos seus jogadores.');
+    CW_STR=new Map();
+  }
+  CW.slot++;CAREER.day=CW.uc+1;
+}
+// avança (simulando o resto do mundo) até a próxima partida do clube ou o fim do calendário
+function cmAdvance(){
+  CW_STR=new Map();
+  while(!cwDone()){
+    if(cwUserMatch(CW.slot))return;
+    cwSimSlot(CW.slot);cmCloseSlot();
+  }
+  cfTickInstallments(true);
+}
+// registra o resultado da partida do usuário: gm/gv na ordem mandante × visitante
+async function cmRecord(um,gm,gv){
+  const {c,m}=um,club=CAREER.club,home=m[1]===club;
+  CW_STR=new Map();
+  const i=CW.comps.indexOf(c)*1000+c.fx.indexOf(m),r=cwRng(crHash(cwIdHash(c.id),m[0]),i);
+  const sc=cwFinishMatch(c,m,gm,gv,r);
+  const mine=home?gm:gv,their=home?gv:gm,res=mine>their?'V':mine<their?'D':'E';
+  CAREER.form.push(res);if(CAREER.form.length>10)CAREER.form.shift();
+  CAREER.record[res==='V'?0:res==='E'?1:2]++;CAREER.record[3]+=mine;CAREER.record[4]+=their;
+  CW.uc++;
+  let gate=null;
+  if(home&&!cwNeutral(c,m)){gate=cfGate(c,m);cfAdd('cash',gate.value,'Bilheteria · '+TEAMS[m[2]].name)}
+  cwSimSlot(CW.slot,m);cmCloseSlot();
+  cfTickInstallments(false);
+  cmAdvance();
+  await cmSave();
+  return{res,gate,scorers:sc[home?0:1].map(p=>p.n),pen:m[5]>=0?[home?m[5]:m[6],home?m[6]:m[5]]:null,label:cwCompLabel(c,m)};
+}
+async function cmSimulate(){
+  const um=cwUserMatch(CW.slot);if(!um)return;
+  const {c,m}=um,i=CW.comps.indexOf(c)*1000+c.fx.indexOf(m),g=cwGoals(m[1],m[2],cwRng(crHash(cwIdHash(c.id),m[0]+500),i),cwNeutral(c,m));
+  const out=await cmRecord(um,g[0],g[1]);
+  cmResultModal(um,g[0],g[1],out);
+}
+function cmResultModal(um,gm,gv,out){
+  showCareerHub('overview');
+  const el=crModal('<div class="eyebrow">'+out.label+'</div><h3 style="margin:6px 0 14px;font-size:22px">'+TEAMS[um.m[1]].name+' '+gm+' × '+gv+' '+TEAMS[um.m[2]].name+'</h3><div class="career-list">'
+   +'<div class="career-list-item"><span class="career-muted">Resultado</span><b>'+(out.res==='V'?'Vitória':out.res==='E'?'Empate':'Derrota')+(out.pen?' · pênaltis '+out.pen[0]+'-'+out.pen[1]:'')+'</b></div>'
+   +(out.scorers.length?'<div class="career-list-item"><span class="career-muted">Seus gols</span><b style="text-align:right">'+out.scorers.join(', ')+'</b></div>':'')
+   +(out.gate?'<div class="career-list-item"><span class="career-muted">Público · bilheteria</span><b>'+out.gate.crowd.toLocaleString('pt-BR')+' · '+crShort(out.gate.value)+'</b></div>':'')
+   +'</div><div class="career-actions"><button class="career-primary" id="cmOk">Continuar</button></div>');
+  document.getElementById('cmOk').onclick=()=>el.remove();
+}
+// ----- partida jogada no gramado -----
+// a força do clube na partida vem do elenco da carreira; o valor original é restaurado ao sair
+function cmRestore(){if(careerMatch&&careerMatch.rt)for(const [c,v] of careerMatch.rt)TEAMS[c].rt=v;careerMatch=null}
+const cmTv=c=>c.id==='C:Brasil'?'cdb':c.id==='lib'?'lib':c.id==='cl'?'cl':null;
+function cmPrepare(){
+  const um=cwUserMatch(CW.slot);if(!um)return;
+  const {c,m}=um,me=CAREER.club,home=m[1]===me,opp=home?m[2]:m[1];
+  const diff=['Normal','Difícil','Mestre'].indexOf(CAREER.difficulty),P=CAREER.prep||{};
+  showMatchSetup({eyebrow:cwCompLabel(c,m),comp:cmTv(c),a:me,b:opp,fixedDur:'4 minutos · carreira',
+    state:{tab:0,row:0,away:!home,kb:'auto',kr:'auto',lvl:Math.max(0,diff),dur:240,stadium:'',env:P.env,formation:P.formation||'4-4-2',style:P.style||defaultStyleForTeam(me)},
+    onBack:()=>showCareerHub('overview'),
+    onStart:st=>{
+      CAREER.difficulty=LV[st.lvl].n;CAREER.prep={formation:st.formation,style:st.style,env:st.env};saveCareer();
+      CW_STR=new Map();
+      careerMatch={um,label:cwCompLabel(c,m),rt:[[me,TEAMS[me].rt],[opp,TEAMS[opp].rt]]};
+      const a=Math.round(cwStr(me)),b=Math.round(cwStr(opp));TEAMS[me].rt=a;TEAMS[opp].rt=b;
+      userAway=!home;kitPick={b:st.kb||'auto',r:st.kr||'auto'};mxSet(st.env);lvl=st.lvl;svSetStadium(st.stadium||null);
+      selB=me;selR=opp;selectedFormation=st.formation;selectedStyleB=st.style;selectedStyleR=defaultStyleForTeam(opp);tourMatch=false;curDur=240;start();
+    }});
+}
+function cmEndScreen(r){
+  const M=careerMatch,{um}=M,home=um.m[1]===CAREER.club;
+  const gm=home?score[0]:score[1],gv=home?score[1]:score[0];
+  const stats=statsHTML(),sc='<p>Placar final: '+HK.nb+' '+hs(0)+' × '+hs(1)+' '+HK.nr+'</p>';
+  cmRestore();
+  document.body.classList.add('in-menu');msg.innerHTML='<h2>'+r+'</h2><p>Registrando o resultado…</p>';msg.style.display='flex';
+  cmRecord(um,gm,gv).then(out=>{
+    msg.innerHTML='<h2>'+r+'</h2>'+sc+(out.pen?'<p>Decisão nos pênaltis: '+out.pen[0]+' × '+out.pen[1]+'</p>':'')+(out.gate?'<p>Público: '+out.gate.crowd.toLocaleString('pt-BR')+' · bilheteria '+crShort(out.gate.value)+'</p>':'')+stats+'<button id="go2">Voltar à carreira</button>';
+    document.getElementById('go2').onclick=()=>showCareerHub('overview');
+  });
+}
+// ----- encerramento da temporada -----
+function cmSeasonResults(){
+  const club=CAREER.club,lp=cwLeaguePos(club),champs={};
+  for(const c of CW.comps)if(c.champ>=0)champs[c.id]=c.champ;
+  const titles=CW.comps.filter(c=>c.champ===club).map(c=>c.n);
+  return{season:CAREER.season,club,league:lp?lp.c.n:'',pos:lp?lp.pos:0,n:lp?lp.n:0,row:lp?lp.row:null,champs,titles,record:CAREER.record.slice()};
+}
+// vagas continentais, supercopas e acesso/rebaixamento da próxima temporada
+function cmSeasonTransitions(){
+  const comp=id=>CW.comps.find(c=>c.id===id);
+  const tables={};for(const c of CW.comps)if(c.t==='league')tables[c.n]=cwTable(c.teams,c.fx).map(x=>x.c);
+  const taken=new Set(),qual={};
+  for(const d of CW_CONT){
+    const list=[];
+    const add=c=>{if(c>=0&&!taken.has(c)&&list.length<d.size&&d.q[cwLeagueOf(c)]!==undefined){list.push(c);taken.add(c)}};
+    const cur=comp(d.id);if(cur)add(cur.champ);            // atual campeão
+    if(d.id==='lib'){const k=comp('C:Brasil');if(k&&k.champ>=0&&!taken.has(k.champ)){list.push(k.champ);taken.add(k.champ)}const s=comp('sula');if(s)add(s.champ)}
+    if(d.id==='cl'){const e=comp('el');if(e)add(e.champ)}
+    for(const lg in d.q){let n=d.q[lg]-list.filter(c=>cwLeagueOf(c)===lg).length;for(const c of tables[lg]||[]){if(n<=0||list.length>=d.size)break;if(!taken.has(c)){list.push(c);taken.add(c);n--}}}
+    qual[d.id]=list;
+  }
+  const sup={};
+  for(const country of new Set(Object.values(CW_COUNTRY))){
+    const lg=Object.keys(CW_COUNTRY).find(k=>CW_COUNTRY[k]===country),a=comp('L:'+lg),k=comp('C:'+country);
+    if(!a||a.champ<0)continue;
+    let b=k&&k.champ>=0?k.champ:-1;if(b<0||b===a.champ)b=tables[lg].find(c=>c!==a.champ);
+    sup[country]=[a.champ,b];
+  }
+  const A='Brasileirão Série A',B='Brasileirão Série B',down=(tables[A]||[]).slice(-4),up=(tables[B]||[]).slice(0,4);
+  CAREER.lg=CAREER.lg||{};
+  for(const c of down)CAREER.lg[c]=B;for(const c of up)CAREER.lg[c]=A;
+  CAREER.qual=qual;CAREER.sup=sup;
+  return{up,down};
+}
+function cmBoardGoal(){
+  const lg=cwLeagueOf(CAREER.club),list=cwByStr(cwClubsIn(lg)),rank=list.indexOf(CAREER.club)+1,n=list.length,st=cwStr(CAREER.club);
+  if(rank<=3||st>=83)return{k:'title',text:'Disputar títulos (top 3 ou conquistar um troféu)',pos:3};
+  if(rank<=Math.ceil(n*.6))return{k:'mid',text:'Terminar na metade de cima da liga (top '+Math.ceil(n/2)+')',pos:Math.ceil(n/2)};
+  const safe=n-(lg.startsWith('Brasileirão')?4:3);
+  return{k:'safe',text:'Evitar o rebaixamento (terminar até o '+Math.max(1,safe)+'º)',pos:Math.max(1,safe)};
+}
+async function cmSeasonClose(){
+  const res=cmSeasonResults(),goal=CAREER.goal||cmBoardGoal();
+  res.goalText=goal.text;res.goalOk=res.pos<=goal.pos||(goal.k==='title'&&res.titles.length>0);
+  // arquivo permanente de tabelas, resultados, artilharia e estatísticas
+  await crKvSet('arch:'+CAREER.id+':'+CAREER.season,{season:CAREER.season,comps:CW.comps,st:CW.st});
+  const stats=crSquad(CAREER.club).map(p=>[p.id,p.n,(CW.st[p.id]||[0,0,0])]).filter(x=>x[2][0]);
+  const best=stats.slice().sort((a,b)=>b[2][1]-a[2][1])[0];
+  res.scorer=best?best[1]+' ('+best[2][1]+')':'';
+  const tr=cmSeasonTransitions();
+  res.cont=CW_CONT.some(d=>CAREER.qual[d.id].includes(CAREER.club));
+  res.up=tr.up;res.down=tr.down;
+  res.sponsors=cfCloseSponsors(res);
+  CAREER.results=CAREER.results||[];
+  const keep=Object.assign({},res);delete keep.up;delete keep.down;delete keep.sponsors;delete keep.champs;
+  keep.champs=res.champs;CAREER.results.push(keep);
+  return res;
+}
+async function cmSeasonOpen(){
+  CW_STR=new Map();
+  ciYouthNewSeason();ciAiUpgrade();
+  cmNewSeasonSetup();CW.id=CAREER.id;
+  CAREER.goal=cmBoardGoal();
+  cmAdvance();
+  await cmSave();
+}
+
 function showCareerSetup(){
  const $=id=>document.getElementById(id);
  const all=TEAMS.map((t,i)=>i);CR_PENDING_SEED=crNewSeed();
@@ -6541,36 +7244,217 @@ function showCareerSetup(){
   const ok=await crSavePlayers();
   if(!ok)alert('Não foi possível salvar os jogadores neste navegador. A carreira funcionará nesta sessão, mas pode não ser mantida ao fechar o jogo.');
   crSyncFinance();
-  if(prevId&&prevId!==CAREER.id)crKvDel('players:'+prevId);
+  if(prevId&&prevId!==CAREER.id){crKvDel('players:'+prevId);crKvDel('world:'+prevId);for(const r of (old.results||[]))crKvDel('arch:'+prevId+':'+r.season)}
+  CM_UI.comp=null;CM_UI.season=0;CM_UI.arch=null;CW=null;
+  cmInitFinance();cwBuildWorld();CW.id=CAREER.id;cfSeasonOffers();cfMaybeInvestor();CAREER.goal=cmBoardGoal();cmAdvance();await cmSave();
   showCareerHub('overview');
 };
 }
+// ===== Telas da carreira =====
+const CM_UI={comp:null,season:0,arch:null,loan:{amount:0,n:24,purpose:'cash'},sub:'table'};
+const cmM=(a,b,c)=>'<div class="career-metric"><small>'+a+'</small><strong'+(c?' style="color:'+c+'"':'')+'>'+b+'</strong></div>';
+const cmItem=(a,b)=>'<div class="career-list-item"><span class="career-muted">'+a+'</span><b style="text-align:right">'+b+'</b></div>';
+const cmPanel=(t,body,extra)=>'<section class="career-panel" style="margin-top:14px'+(extra||'')+'"><h3>'+t+'</h3>'+body+'</section>';
+const cmTableHTML=(head,rows,empty)=>'<div class="cr-tablewrap"><table class="cr-table" style="min-width:0"><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+head.length+'" class="cr-empty">'+(empty||'Nada por aqui ainda.')+'</td></tr>')+'</tbody></table></div>';
+const cmName=c=>c===CAREER.club?'<b style="color:#f0d18b">'+TEAMS[c].name+'</b>':TEAMS[c].name;
+const cmScore=m=>m[3]<0?'×':m[3]+' × '+m[4]+(m[5]>=0?' <span class="cr-muted">('+m[5]+'-'+m[6]+' pên.)</span>':'');
+const cmForm=()=>(CAREER.form||[]).slice(-5).map(x=>'<span class="cm-f cm-f'+x+'">'+x+'</span>').join('')||'—';
+function cmFixtures(){
+  const out=[];
+  for(const c of CW.comps){if(!c.teams.includes(CAREER.club))continue;for(const m of c.fx)if(m[1]===CAREER.club||m[2]===CAREER.club)out.push({c,m})}
+  return out.sort((a,b)=>a.m[0]-b.m[0]);
+}
+function cmNextCard(){
+  const um=!cwDone()&&cwUserMatch(CW.slot);
+  if(!um)return '<div class="cm-next"><div class="eyebrow">Fim de temporada</div><h3>Calendário '+CAREER.season+' concluído</h3><p class="cr-sub">Todos os campeões foram definidos. Encerre a temporada para processar metas, patrocínios, evolução, aposentadorias e mercado.</p><div class="career-actions"><button class="career-primary" id="careerSeasonEnd">Encerrar temporada</button></div></div>';
+  const {c,m}=um,me=CAREER.club,opp=m[1]===me?m[2]:m[1];CW_STR=new Map();
+  const leg=cwIsLeg2(m)?cwFirstLeg(c,m):null;
+  return '<div class="cm-next"><div class="eyebrow">Próxima partida · '+cwCompLabel(c,m)+'</div><div class="cm-vs"><div>'+crestHTML(TEAMS[m[1]])+'<strong>'+TEAMS[m[1]].name+'</strong><small>Força '+Math.round(cwStr(m[1]))+'</small></div><span>×</span><div>'+crestHTML(TEAMS[m[2]])+'<strong>'+TEAMS[m[2]].name+'</strong><small>Força '+Math.round(cwStr(m[2]))+'</small></div></div>'
+   +'<p class="cr-sub" style="text-align:center">'+(cwNeutral(c,m)?'Campo neutro':m[1]===me?'Você joga em casa':'Você joga fora')+(leg?' · jogo de ida: '+TEAMS[leg[1]].name+' '+leg[3]+' × '+leg[4]+' '+TEAMS[leg[2]].name:'')+'</p>'
+   +'<div class="career-actions" style="justify-content:center"><button class="career-primary" id="cmPlay">Preparar e jogar ↗</button><button class="career-secondary" id="cmSim">Simular partida</button></div></div>';
+}
+function cmOverviewHTML(){
+  const t=TEAMS[CAREER.club],lp=cwLeaguePos(CAREER.club),goal=CAREER.goal||(CAREER.goal=cmBoardGoal()),rec=CAREER.record;
+  const free=CAREER.wageBudget-crPayroll(crSquad(CAREER.club)),debt=cfDebtTotal();
+  return '<div class="career-grid"><section>'+cmNextCard()
+   +'<div class="career-metrics">'+cmM('Orçamento de transferências',crShort(CAREER.transferBudget))+cmM('Folga salarial mensal',crShort(free),free<0?'#ff8f8f':'')+cmM('Caixa geral',crShort(CAREER.cash))+'</div>'
+   +cmPanel('Notícias do clube',(CAREER.news||[]).slice(0,8).map(n=>'<p class="cm-news">'+n+'</p>').join('')||'<p class="cr-sub">Sem novidades por enquanto.</p>')
+   +'</section><aside class="career-panel"><h3>Central da temporada</h3><div class="career-list">'
+   +cmItem('Objetivo da diretoria',goal.text)
+   +cmItem(lp?lp.c.n:'Liga',lp&&lp.row.j?lp.pos+'º de '+lp.n+' · '+lp.row.p+' pts':'Ainda não começou')
+   +cmItem('Campanha (V-E-D)',rec[0]+'-'+rec[1]+'-'+rec[2]+' · gols '+rec[3]+':'+rec[4])
+   +cmItem('Últimos jogos',cmForm())
+   +cmItem('Elenco',crSquadSummary())
+   +cmItem('Dívida total',crShort(debt)+(CAREER.arrears?' · <span class="cr-bad">atraso '+crShort(CAREER.arrears)+'</span>':''))
+   +cmItem('CT · Base · Estádio',crFac(CAREER.club).ct+' · '+crFac(CAREER.club).base+' · '+crFac(CAREER.club).est+' (de 12)')
+   +cmItem('Propostas pendentes',(CAREER.offers||[]).length)
+   +'</div><div class="career-actions"><button class="career-secondary" id="careerNew">Nova carreira ↗</button></div></aside></div>'+crHistoryPanel();
+}
+function cmFinanceHTML(){
+  const free=CAREER.wageBudget-crPayroll(crSquad(CAREER.club)),lim=cfLimit(),L=CM_UI.loan;
+  const inv=CAREER.investor;
+  const active=(CAREER.sp||[]).map(s=>'<tr style="cursor:default"><td class="cr-name">'+s.name+'</td><td>'+CF_SP_TYPES[s.type][0]+'</td><td>'+crShort(s.val)+'/ano</td><td>'+s.left+' temp.</td><td>'+cfGoalText(s.goal)+'</td><td>'+CF_SP_DEST[s.dest][0]+'</td></tr>').join('');
+  const offers=(CAREER.spOffers||[]).map(o=>'<div class="cr-offer"><div><b>'+o.name+'</b> · '+CF_SP_TYPES[o.type][0]+'<br><span class="cr-sub">'+crShort(o.val)+' por ano · '+o.years+' temporada(s) · '+cfGoalText(o.goal)+' · '+CF_SP_DEST[o.dest][0]+'</span></div><div class="cr-actions" style="margin:0"><button class="career-primary" data-sign="'+o.id+'">Assinar</button><button class="career-secondary" data-nego="'+o.id+'">Negociar</button></div></div>').join('');
+  const search=Object.keys(CF_SP_TYPES).filter(k=>cfSpFree(k)&&(k!=='naming'||crFac(CAREER.club).est>=4)).map(k=>'<button class="career-secondary" data-find="'+k+'"'+(CAREER.spSearch>0?'':' disabled')+'>'+CF_SP_TYPES[k][0]+'</button>').join('');
+  const debts=CAREER.debts.map(d=>'<tr style="cursor:default"><td class="cr-name">'+d.creditor+'</td><td>'+crShort(d.principal)+'</td><td>'+crNum(d.rate*100,2)+'%</td><td>'+d.left+'/'+d.n+'</td><td>'+crShort(d.parcel)+'</td><td>'+crShort(d.bal)+'</td><td><button class="career-secondary cm-mini" data-reneg="'+d.id+'">Renegociar</button> <button class="career-secondary cm-mini" data-payoff="'+d.id+'"'+(CAREER.cash>=d.bal?'':' disabled')+'>Quitar</button></td></tr>').join('');
+  const every=Math.max(1,CW.expected/12);
+  const rate=cfRate(),amt=Math.min(L.amount||cfRound(lim/4),lim);
+  const ledger=(CAREER.ledger||[]).slice(-40).reverse().map(x=>'<tr style="cursor:default"><td>'+x[0]+'</td><td class="cr-name">'+x[1]+'</td><td>'+(CF_DEST_NAME[x[3]]||x[3])+'</td><td class="'+(x[2]<0?'cr-bad':'cr-ok')+'">'+(x[2]>0?'+':'')+crShort(x[2])+'</td></tr>').join('');
+  return '<div class="career-metrics cr-m5">'+cmM('Transferências',crShort(CAREER.transferBudget))+cmM('Orçamento salarial mensal',crShort(CAREER.wageBudget))+cmM('Folga salarial',crShort(free),free<0?'#ff8f8f':'')+cmM('Caixa geral',crShort(CAREER.cash))+cmM('Dívida total',crShort(cfDebtTotal()),cfDebtTotal()?'#ffb4b4':'')+'</div>'
+   +(inv?'<div class="cr-banner" style="margin-top:14px">💼 <b>'+inv.name+'</b> oferece '+crShort(inv.val)+' para '+CF_DEST_NAME[inv.to].toLowerCase()+'. <button class="career-primary cm-mini" id="cmInvOk">Aceitar</button> <button class="career-secondary cm-mini" id="cmInvNo">Recusar</button></div>':'')
+   +cmPanel('Patrocínios em vigor',cmTableHTML(['Empresa','Tipo','Valor','Restam','Meta','Destino'],active,'Nenhum contrato assinado. Veja as propostas abaixo.'))
+   +cmPanel('Propostas de patrocínio',(offers||'<p class="cr-sub">Sem propostas no momento.</p>')+(search?'<h4 class="cr-h">Procurar patrocinador ('+CAREER.spSearch+' buscas restantes na temporada)</h4><div class="career-actions" style="margin-top:0">'+search+'</div>':''))
+   +cmPanel('Dívidas',cmTableHTML(['Credor','Principal','Juros/parcela','Parcelas','Valor','Saldo',''],debts,'O clube não tem dívidas.')+'<p class="career-note cr-wide">12 parcelas por temporada, pagas automaticamente com o caixa (uma a cada '+crNum(every,1)+' partidas).'+(CAREER.arrears?' <b class="cr-bad">Em atraso: '+crShort(CAREER.arrears)+'.</b>':'')+'</p>')
+   +cmPanel('Empréstimo bancário',(lim<=0||CAREER.arrears?'<p class="cr-sub cr-bad">'+(CAREER.arrears?'Regularize as parcelas atrasadas para pedir crédito.':'O clube está sem limite de crédito.')+'</p>':
+     '<div class="career-form"><label>Valor (limite '+crShort(lim)+')<input id="lnAmt" type="number" min="100000" max="'+lim+'" step="100000" value="'+amt+'"></label><label>Prazo<select id="lnN">'+[12,24,36,48].map(n=>'<option value="'+n+'"'+(L.n===n?' selected':'')+'>'+n+' parcelas</option>').join('')+'</select></label><label>Finalidade<select id="lnP">'+[['cash','Caixa geral'],['transfer','Transferências'],['wage','Salários']].map(x=>'<option value="'+x[0]+'"'+(L.purpose===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div><p class="career-note cr-wide" id="lnInfo"></p><div class="career-actions"><button class="career-primary" id="lnGo">Contratar empréstimo</button></div>'))
+   +cmPanel('Extrato',cmTableHTML(['Temporada','Lançamento','Recurso','Valor'],ledger,'Nenhum lançamento ainda.'));
+}
+function cmFacilitiesHTML(){
+  const f=crFac(CAREER.club),W=CAREER.works||{};
+  const eff={ct:l=>'Evolução dos jogadores ×'+crNum(crCtMul(l),2),base:l=>'Um jovem a cada '+ciYouthEvery(l)+' datas · potencial médio '+Math.round(TEAMS[CAREER.club].rt+(l-7)*1.5),est:l=>'Capacidade de '+CB_CAP[l-1].toLocaleString('pt-BR')+' lugares'};
+  const card=k=>{
+    const l=f[k],w=W[k];
+    return '<section class="career-panel"><h3>'+CI[k][0]+'</h3><div class="cm-level">'+l+'<small>/12</small></div><div class="cm-bar"><i style="width:'+l/12*100+'%"></i></div><p class="cr-sub">'+eff[k](l)+'</p>'
+     +(l<12?'<p class="cr-sub cr-muted">Nível '+(l+1)+': '+eff[k](l+1)+'</p>':'')
+     +(w?'<p class="cr-sub cr-ok">Em obras: faltam '+w.left+' de '+w.total+' datas</p>':l<12?'<button class="career-primary" data-up="'+k+'"'+(CAREER.cash>=ciCost(k,l)&&!CAREER.arrears?'':' disabled')+'>Melhorar · '+crShort(ciCost(k,l))+' · '+ciTime(l)+' datas</button>':'<p class="cr-sub cr-ok">Nível máximo</p>')+'</section>';
+  };
+  const youth=(CAREER.youth||[]).slice().sort((a,b)=>b.pot-a.pot).map(p=>'<tr style="cursor:default"><td><span class="cr-pos cp-'+p.pos+'">'+crPosLabel(p)+'</span></td><td class="cr-name">'+p.n+'</td><td>'+p.age+'</td><td><span class="cr-ovr '+crOvrCls(p.ovr)+'">'+p.ovr+'</span></td><td>'+p.pot+'</td><td>'+crShort(p.sal)+'</td><td><button class="career-primary cm-mini" data-promo="'+p.id+'">Promover</button> <button class="career-secondary cm-mini" data-drop="'+p.id+'">Dispensar</button></td></tr>').join('');
+  return '<div class="career-metrics">'+cmM('Caixa geral',crShort(CAREER.cash))+cmM('Custo de manutenção','Não há')+cmM('Jovens na base',(CAREER.youth||[]).length+'/'+CI_YOUTH_MAX)+'</div><div class="cm-three">'+card('ct')+card('base')+card('est')+'</div>'
+   +cmPanel('Jovens revelados',cmTableHTML(['Pos.','Nome','Idade','OVR','POT','Salário/mês',''],youth,'A base ainda não revelou ninguém. Revelações acontecem com o passar do calendário.')+'<p class="career-note cr-wide">Promover não custa orçamento de transferências, mas o salário passa a comprometer o orçamento salarial. Aos 20 anos, quem não for promovido sai.</p>');
+}
+function cmScorers(sc,n){
+  const ids=Object.keys(sc).sort((a,b)=>sc[b]-sc[a]).slice(0,n||10).map(Number);if(!ids.length)return '';
+  const set=new Set(ids),by=new Map();for(const p of CR_P)if(set.has(p.id))by.set(p.id,p);
+  return ids.map((id,i)=>{const p=by.get(id);return '<tr style="cursor:default"><td>'+(i+1)+'</td><td class="cr-name">'+(p?p.n:'#'+id)+'</td><td>'+(p&&p.club>=0?cmName(p.club):'—')+'</td><td><b>'+sc[id]+'</b></td></tr>'}).join('');
+}
+function cmStandings(teams,fx,zones){
+  return '<div class="cm-standings">'+cmTableHTML(['#','Clube','P','J','V','E','D','GP','GC','SG'],cwTable(teams,fx).map((x,i)=>'<tr style="cursor:default"'+(x.c===CAREER.club?' class="st"':'')+'><td'+(zones?' class="'+zones(i)+'"':'')+'>'+(i+1)+'</td><td class="cr-name">'+cmName(x.c)+'</td><td><b>'+x.p+'</b></td><td>'+x.j+'</td><td>'+x.v+'</td><td>'+x.e+'</td><td>'+x.d+'</td><td>'+x.gp+'</td><td>'+x.gc+'</td><td>'+(x.gp-x.gc)+'</td></tr>').join(''))+'</div>';
+}
+function cmMatchList(list){return list.map(m=>'<div class="cm-match"><span>'+cmName(m[1])+'</span><b>'+cmScore(m)+'</b><span>'+cmName(m[2])+'</span></div>').join('')}
+function cmCompetitionsHTML(){
+  const seasons=(CAREER.results||[]).map(r=>r.season).reverse();
+  const src=CM_UI.season&&CM_UI.arch&&CM_UI.arch.season===CM_UI.season?CM_UI.arch:CW;
+  const comps=src.comps;
+  let c=comps.find(x=>x.id===CM_UI.comp)||comps.find(x=>x.t==='league'&&x.teams.includes(CAREER.club))||comps[0];
+  CM_UI.comp=c.id;
+  const order={league:0,cup:1,super:2,cont:3,world:4},groupName={league:'Ligas',cup:'Copas nacionais',super:'Supercopas',cont:'Continentais',world:'Mundial'};
+  const sel=Object.keys(order).map(t=>'<optgroup label="'+groupName[t]+'">'+comps.filter(x=>x.t===t).map(x=>'<option value="'+x.id+'"'+(x.id===c.id?' selected':'')+'>'+x.n+(x.teams.includes(CAREER.club)?' ★':'')+'</option>').join('')+'</optgroup>').join('');
+  let body='';
+  if(c.champ>=0)body+='<div class="cr-banner">🏆 Campeão: <b>'+TEAMS[c.champ].name+'</b></div>';
+  if(c.t==='league'){
+    const n=c.teams.length,zones=i=>i===0?'cm-z1':(c.n==='Brasileirão Série A'&&i>=n-4)?'cm-z3':(c.n==='Brasileirão Série B'&&i<4)?'cm-z2':'';
+    const played=c.fx.filter(m=>m[3]>=0),last=played.length?Math.max(...played.map(m=>m[7])):0;
+    body+=cmStandings(c.teams,c.fx,zones)+(last?'<h4 class="cr-h">Rodada '+last+'</h4>'+cmMatchList(c.fx.filter(m=>m[7]===last)):'');
+  }else{
+    if(c.t==='cont'){
+      body+='<div class="cm-groups">'+c.groups.map((g,gi)=>'<div><h4 class="cr-h">Grupo '+String.fromCharCode(65+gi)+'</h4>'+cmStandings(g,c.fx.filter(m=>m[7]==='G'+gi))+'</div>').join('')+'</div>';
+    }
+    const ko=c.fx.filter(m=>!/^G\d/.test(m[7])),stages=[...new Set(ko.map(m=>m[7]))];
+    body+=stages.reverse().map(s=>'<h4 class="cr-h">'+s+'</h4>'+cmMatchList(ko.filter(m=>m[7]===s))).join('');
+    if(!ko.length&&c.t!=='cont')body+='<p class="cr-sub">Os confrontos serão definidos após as finais continentais.</p>';
+  }
+  const sc=cmScorers(c.sc);
+  body+='<h4 class="cr-h">Artilharia</h4>'+cmTableHTML(['#','Jogador','Clube atual','Gols'],sc,'Ainda sem gols.');
+  return '<section class="career-panel"><div class="cr-tools"><label class="cr-scout">Temporada<select id="cmSeason"><option value="0">'+CAREER.season+' (atual)</option>'+seasons.map(s=>'<option value="'+s+'"'+(CM_UI.season===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label><label class="cr-scout">Competição<select id="cmComp">'+sel+'</select></label></div>'+body+'</section>';
+}
+function cmCalendarHTML(){
+  const fx=cmFixtures(),next=!cwDone()&&cwUserMatch(CW.slot);
+  const rows=fx.map((x,i)=>{const m=x.m,me=CAREER.club,home=m[1]===me,opp=home?m[2]:m[1];
+    let res='';if(m[3]>=0){const a=home?m[3]:m[4],b=home?m[4]:m[3];res='<span class="cm-f cm-f'+(a>b?'V':a<b?'D':'E')+'">'+(a>b?'V':a<b?'D':'E')+'</span>'}
+    return '<tr style="cursor:default"'+(next&&next.m===m?' class="st cm-now"':'')+'><td>'+(i+1)+'</td><td class="cr-name">'+cwCompLabel(x.c,m)+'</td><td>'+(cwNeutral(x.c,m)?'Neutro':home?'Casa':'Fora')+'</td><td>'+TEAMS[opp].name+'</td><td>'+cmScore(m)+'</td><td>'+res+'</td></tr>'}).join('');
+  return cmNextCard()+cmPanel('Sequência da temporada '+CAREER.season,cmTableHTML(['Jogo','Competição','Local','Adversário','Placar (mand. × vis.)',''],rows)+'<p class="career-note cr-wide">Fases eliminatórias aparecem conforme seu clube avança.</p>');
+}
+function cmStatsHTML(){
+  const rec=CAREER.record,sq=crSquad(CAREER.club);
+  const rows=sq.map(p=>({p,s:CW.st[p.id]||[0,0,0]})).filter(x=>x.s[0]).sort((a,b)=>b.s[1]-a.s[1]||b.s[2]-a.s[2]||b.s[0]-a.s[0]).map(x=>'<tr data-id="'+x.p.id+'"><td><span class="cr-pos cp-'+x.p.pos+'">'+crPosLabel(x.p)+'</span></td><td class="cr-name">'+x.p.n+'</td><td>'+x.s[0]+'</td><td><b>'+x.s[1]+'</b></td><td>'+x.s[2]+'</td></tr>').join('');
+  const hist=(CAREER.results||[]).slice().reverse().map(r=>'<tr style="cursor:default"><td>'+r.season+'</td><td>'+TEAMS[r.club].name+'</td><td>'+r.league+'</td><td>'+r.pos+'º</td><td>'+r.record[0]+'-'+r.record[1]+'-'+r.record[2]+'</td><td>'+(r.titles.join(', ')||'—')+'</td><td>'+(r.scorer||'—')+'</td><td class="'+(r.goalOk?'cr-ok':'cr-bad')+'">'+(r.goalOk?'Cumprida':'Não cumprida')+'</td></tr>').join('');
+  return '<div class="career-metrics cr-m5">'+cmM('Vitórias',rec[0])+cmM('Empates',rec[1])+cmM('Derrotas',rec[2])+cmM('Gols marcados',rec[3])+cmM('Gols sofridos',rec[4])+'</div>'
+   +cmPanel('Desempenho individual na temporada',cmTableHTML(['Pos.','Jogador','Jogos','Gols','Assist.'],rows,'Ainda não houve partidas.'))
+   +cmPanel('Histórico do clube',cmTableHTML(['Temporada','Clube','Liga','Posição','V-E-D','Títulos','Artilheiro','Meta'],hist,'A primeira temporada ainda está em andamento.'));
+}
+function cmNegotiateModal(id){
+  const o=CAREER.spOffers.find(x=>x.id===id);if(!o)return;
+  const el=crModal('<div class="eyebrow">Negociação de patrocínio</div><h3 style="margin:4px 0 6px">'+o.name+'</h3><p class="cr-sub">'+CF_SP_TYPES[o.type][0]+' · oferta de '+crShort(o.val)+' por ano · '+cfGoalText(o.goal)+'</p>'
+   +'<div class="career-form" style="margin-top:12px"><label>Pedir aumento<select id="ngP"><option value="0">Sem aumento</option><option value="0.08">+8%</option><option value="0.15">+15%</option><option value="0.25">+25%</option></select></label><label>Duração<select id="ngY">'+[1,2,3,4].map(y=>'<option'+(y===o.years?' selected':'')+'>'+y+'</option>').join('')+'</select></label><label>Destino do dinheiro<select id="ngD">'+Object.keys(CF_SP_DEST).map(k=>'<option value="'+k+'"'+(k===o.dest?' selected':'')+'>'+CF_SP_DEST[k][0]+'</option>').join('')+'</select></label></div><div id="ngMsg" class="cr-msg"></div><div class="career-actions"><button class="career-primary" id="ngGo">Enviar contraproposta</button><button class="career-secondary" id="ngNo">Fechar</button></div>');
+  const $=i=>document.getElementById(i),close=()=>{el.remove();showCareerHub('finance')};
+  $('ngNo').onclick=close;
+  $('ngGo').onclick=async()=>{
+    const r=cfNegotiate(id,{pct:+$('ngP').value,years:+$('ngY').value,dest:$('ngD').value});
+    await cmSave();
+    if(r==='no')$('ngMsg').textContent='Proposta recusada. Ajuste os pedidos e tente de novo ('+(3-o.tries)+' tentativa(s)).';
+    else{if(r==='quit')alert(o.name+' desistiu da negociação.');close()}
+  };
+}
+function cmRenegModal(id){
+  const d=CAREER.debts.find(x=>x.id===id);if(!d)return;
+  const opts_=[12,24,36,48,72,120,180].filter(n=>n>d.left);
+  if(!opts_.length){alert('Não há prazo maior disponível para esta dívida.');return}
+  const bal=Math.ceil(d.bal*1.02),rate=cfRenegRate(d);
+  const el=crModal('<h3 style="margin:0 0 8px">Renegociar · '+d.creditor+'</h3><p class="cr-sub">Taxa de renegociação de 2% e juros de '+crNum(rate*100,2)+'% por parcela.</p><div class="career-list" style="margin:12px 0">'+opts_.map(n=>'<div class="career-list-item"><span>'+n+' parcelas de '+crShort(cfParcel(bal,rate,n))+'</span><button class="career-primary cm-mini" data-rn="'+n+'">Escolher</button></div>').join('')+'</div><button class="career-secondary" id="rnNo">Cancelar</button>');
+  document.getElementById('rnNo').onclick=()=>el.remove();
+  el.querySelectorAll('[data-rn]').forEach(b=>b.onclick=async()=>{cfRenegotiate(id,+b.dataset.rn);await cmSave();el.remove();showCareerHub('finance')});
+}
+function cmBindFinance(){
+  const $=i=>document.getElementById(i),again=async()=>{await cmSave();showCareerHub('finance')};
+  msg.querySelectorAll('[data-sign]').forEach(b=>b.onclick=()=>{cfSign(+b.dataset.sign);again()});
+  msg.querySelectorAll('[data-nego]').forEach(b=>b.onclick=()=>cmNegotiateModal(+b.dataset.nego));
+  msg.querySelectorAll('[data-find]').forEach(b=>b.onclick=()=>{cfSearchSponsor(b.dataset.find);again()});
+  msg.querySelectorAll('[data-reneg]').forEach(b=>b.onclick=()=>cmRenegModal(+b.dataset.reneg));
+  msg.querySelectorAll('[data-payoff]').forEach(b=>b.onclick=()=>{if(confirm('Quitar esta dívida agora com o caixa?')){cfPayOff(+b.dataset.payoff);again()}});
+  if($('cmInvOk'))$('cmInvOk').onclick=()=>{const v=CAREER.investor;CAREER.investor=null;cfAdd(v.to,v.val,'Investidor · '+v.name);again()};
+  if($('cmInvNo'))$('cmInvNo').onclick=()=>{CAREER.investor=null;again()};
+  if($('lnGo')){
+    const L=CM_UI.loan,info=()=>{
+      L.amount=Math.max(0,Math.round(+$('lnAmt').value||0));L.n=+$('lnN').value;L.purpose=$('lnP').value;
+      const par=cfParcel(L.amount,cfRate(),L.n);
+      $('lnInfo').innerHTML='Juros de '+crNum(cfRate()*100,2)+'% por parcela · '+L.n+' × '+brl(par)+' · total a pagar '+brl(par*L.n)+(L.purpose==='wage'?' · aumenta o orçamento salarial em '+brl(cfRound(L.amount/L.n))+'/mês enquanto durar':'');
+    };
+    $('lnAmt').oninput=$('lnN').onchange=$('lnP').onchange=info;info();
+    $('lnGo').onclick=()=>{info();if(!confirm('Contratar empréstimo de '+brl(L.amount)+' em '+L.n+' parcelas?'))return;const r=cfTakeLoan(L.amount,L.n,L.purpose);if(r!=='ok'){alert(r==='limit'?'Valor acima do limite de crédito.':'Há parcelas em atraso.');return}again()};
+  }
+}
+function cmBindFacilities(){
+  const again=async()=>{await cmSave();showCareerHub('facilities')};
+  msg.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const k=b.dataset.up,l=crFac(CAREER.club)[k];if(confirm('Iniciar obra em '+CI[k][0]+' por '+brl(ciCost(k,l))+'?')){ciStart(k);again()}});
+  msg.querySelectorAll('[data-promo]').forEach(b=>b.onclick=()=>{const r=ciPromote(+b.dataset.promo);if(r==='wage')alert('Sem folga no orçamento salarial para promover este jogador.');else if(r==='squad')alert('Elenco cheio.');again()});
+  msg.querySelectorAll('[data-drop]').forEach(b=>b.onclick=()=>{if(confirm('Dispensar este jovem?')){CAREER.youth=CAREER.youth.filter(p=>p.id!==+b.dataset.drop);again()}});
+}
+function cmBindCompetitions(){
+  const c=document.getElementById('cmComp'),s=document.getElementById('cmSeason');
+  if(c)c.onchange=()=>{CM_UI.comp=c.value;showCareerHub('competitions')};
+  if(s)s.onchange=async()=>{CM_UI.season=+s.value;if(CM_UI.season)CM_UI.arch=await crKvGet('arch:'+CAREER.id+':'+CM_UI.season);showCareerHub('competitions')};
+}
 function showCareerHub(tab='overview'){
- const $=id=>document.getElementById(id);
- CAREER=CAREER||loadCareer();if(!CAREER){showCareerSetup();return}
- if(!crReady()){crLoadingScreen();crEnsureData().then(()=>showCareerHub(tab)).catch(e=>{console.error(e);alert('Não foi possível carregar os dados da carreira.');showMenu()});return}
- CR_UI.cur=tab;
- const t=TEAMS[CAREER.club]||TEAMS[0];
- const tabs=[['overview','Visão geral'],['squad','Elenco'],['transfers','Transferências'],['finance','Finanças'],['facilities','Instalações'],['competitions','Competições'],['calendar','Calendário'],['stats','Estatísticas']];
- const labels={overview:['Painel do clube','Acompanhe sua equipe e os principais indicadores da temporada.'],squad:['Elenco','Gerencie os jogadores, contratos e desenvolvimento da equipe.'],transfers:['Mercado de transferências','Negocie contratações, vendas e empréstimos.'],finance:['Finanças','Acompanhe orçamentos, receitas, patrocínios e dívidas.'],facilities:['Instalações','Invista no centro de treinamento, na base e no estádio.'],competitions:['Competições','Acompanhe as disputas nacionais e internacionais.'],calendar:['Calendário','Veja a sequência de partidas e os próximos compromissos.'],stats:['Estatísticas','Consulte o desempenho individual e coletivo do clube.']};
- let body='';
- if(tab==='overview')body='<div class="career-grid"><section><div class="career-hero">'+crestHTML(t)+'<div><div class="eyebrow">Temporada '+CAREER.season+' · '+CAREER_PRESETS[CAREER.preset].label+'</div><h3>'+t.name+'</h3><p>Objetivo da diretoria: '+(t.rt>=82?'Disputar títulos':t.rt>=73?'Buscar uma boa campanha':'Lutar por uma temporada segura')+'</p><p style="margin-top:8px">Força atual do clube · '+teamStars(t).toFixed(1)+' estrelas</p></div></div><div class="career-metrics"><div class="career-metric"><small>Orçamento de transferências</small><strong>'+brl(CAREER.transferBudget)+'</strong></div><div class="career-metric"><small>Folga salarial mensal</small>'+crMoneyStrong(CAREER.wageBudget-CAREER.wageCommitted)+'</div><div class="career-metric"><small>Caixa disponível</small><strong>'+brl(CAREER.cash)+'</strong></div></div></section><aside class="career-panel"><h3>Central da temporada</h3><div class="career-list"><div class="career-list-item"><span class="career-muted">Próximo compromisso</span><b>A definir</b></div><div class="career-list-item"><span class="career-muted">Posição na liga</span><b>—</b></div><div class="career-list-item"><span class="career-muted">Dívida total</span><b>'+brl(CAREER.debt)+'</b></div><div class="career-list-item"><span class="career-muted">Elenco</span><b>'+crSquadSummary()+'</b></div><div class="career-list-item"><span class="career-muted">Folha salarial</span><b>'+brl(CAREER.wageCommitted)+'/mês</b></div><div class="career-list-item"><span class="career-muted">Centro de treinamento</span><b>Nível '+crFac(CAREER.club).ct+'/12</b></div><div class="career-list-item"><span class="career-muted">Dificuldade atual</span><b>'+CAREER.difficulty+'</b></div></div><div class="career-actions"><button class="career-primary" id="careerNew">Nova carreira ↗</button><button class="career-secondary" id="careerFinance">Ver finanças</button><button class="career-secondary" id="careerSeasonEnd">Encerrar temporada</button></div><p class="career-note">Elenco, contratos, evolução dos jogadores e transferências estão ativos e salvos na carreira. Finanças completas, instalações e competições serão conectadas nas próximas etapas.</p></aside></div>'+crHistoryPanel();
- else if(tab==='squad')body=crSquadHTML();
- else if(tab==='transfers')body=crTransfersHTML();
- else if(tab==='finance')body='<div class="career-grid"><section class="career-panel"><h3>Resumo financeiro</h3><div class="career-metrics"><div class="career-metric"><small>Transferências</small><strong>'+brl(CAREER.transferBudget)+'</strong></div><div class="career-metric"><small>Orçamento salarial disponível</small>'+crMoneyStrong(CAREER.wageBudget-CAREER.wageCommitted)+'</div><div class="career-metric"><small>Caixa geral</small><strong>'+brl(CAREER.cash)+'</strong></div></div></section><aside class="career-panel"><h3>Endividamento</h3><div class="career-metric"><small>Dívida total</small><strong>'+brl(CAREER.debt)+'</strong></div><p class="career-note">As dívidas e os empréstimos terão parcelas e juros. A gestão de pagamentos será implementada junto ao sistema financeiro.</p></aside></div>';
- else body='<div class="career-empty"><strong>'+labels[tab][0]+' · Em desenvolvimento</strong>'+labels[tab][1]+'<p>Esta área já está prevista na navegação do Modo Carreira. O próximo passo é implementar seu sistema e conectar os dados salvos da carreira.</p></div>';
- shell('<div class="career-screen"><header class="career-topline"><div class="career-brand">'+crestHTML(t)+'<div><strong>'+t.name+'</strong><small>FDG 2027 · MODO CARREIRA</small></div></div><div class="career-season">Temporada '+CAREER.season+'<br><span style="color:#8e9caf">Dia '+CAREER.day+'</span></div></header><nav class="career-nav">'+tabs.map(x=>'<button data-career-tab="'+x[0]+'" class="'+(tab===x[0]?'active':'')+'">'+x[1]+'</button>').join('')+'</nav><main class="career-content"><div class="career-heading"><div><div class="eyebrow">Central de gestão</div><h2>'+labels[tab][0]+'</h2><p>'+labels[tab][1]+'</p></div><button class="back-btn" id="careerExit">← Menu principal</button></div>'+body+'</main></div>','MODO CARREIRA');
- msg.querySelectorAll('[data-career-tab]').forEach(b=>b.onclick=()=>showCareerHub(b.dataset.careerTab));
- if(tab==='squad')crBindSquad();
- if(tab==='transfers')crBindTransfers();
- $('careerExit').onclick=showMenu;
- if($('careerSeasonEnd'))$('careerSeasonEnd').onclick=crSeasonEndConfirm;
- if($('careerNew'))$('careerNew').onclick=()=>{if(confirm('Criar uma nova carreira? A carreira atual será substituída.'))showCareerSetup()};
- if($('careerFinance'))$('careerFinance').onclick=()=>showCareerHub('finance');
+  const $=id=>document.getElementById(id);
+  cmRestore();
+  CAREER=CAREER||loadCareer();if(!CAREER){showCareerSetup();return}
+  if(!crReady()||!CW||CW.id!==CAREER.id||CW.season!==CAREER.season){
+    crLoadingScreen();crEnsureData().then(cmEnsureWorld).then(()=>showCareerHub(tab)).catch(e=>{console.error(e);alert('Não foi possível carregar os dados da carreira.');showMenu()});return}
+  const scrollY=CR_UI.cur===tab?(document.querySelector('.menu-main')||{}).scrollTop||0:0;
+  CR_UI.cur=tab;
+  const t=TEAMS[CAREER.club]||TEAMS[0];
+  const tabs=[['overview','Visão geral'],['squad','Elenco'],['transfers','Transferências'],['finance','Finanças'],['facilities','Instalações'],['competitions','Competições'],['calendar','Calendário'],['stats','Estatísticas']];
+  const labels={overview:['Painel do clube','Acompanhe sua equipe e os principais indicadores da temporada.'],squad:['Elenco','Gerencie os jogadores, contratos e desenvolvimento da equipe.'],transfers:['Mercado de transferências','Negocie contratações, vendas e empréstimos.'],finance:['Finanças','Orçamentos, patrocínios, empréstimos e dívidas.'],facilities:['Instalações','Invista no centro de treinamento, na base e no estádio.'],competitions:['Competições','Tabelas, chaveamentos e artilharia do mundo inteiro.'],calendar:['Calendário','A sequência de partidas do seu clube.'],stats:['Estatísticas','Desempenho individual e coletivo do clube.']};
+  const body={overview:cmOverviewHTML,squad:crSquadHTML,transfers:crTransfersHTML,finance:cmFinanceHTML,facilities:cmFacilitiesHTML,competitions:cmCompetitionsHTML,calendar:cmCalendarHTML,stats:cmStatsHTML}[tab]();
+  shell('<div class="career-screen"><header class="career-topline"><div class="career-brand">'+crestHTML(t)+'<div><strong>'+t.name+'</strong><small>FDG 2027 · MODO CARREIRA</small></div></div><div class="career-season">Temporada '+CAREER.season+'<br><span style="color:#8e9caf">'+(cwDone()?'Encerrando':'Jogo '+(CW.uc+1))+'</span></div></header><nav class="career-nav">'+tabs.map(x=>'<button data-career-tab="'+x[0]+'" class="'+(tab===x[0]?'active':'')+'">'+x[1]+'</button>').join('')+'</nav><main class="career-content"><div class="career-heading"><div><div class="eyebrow">Central de gestão</div><h2>'+labels[tab][0]+'</h2><p>'+labels[tab][1]+'</p></div><button class="back-btn" id="careerExit">← Menu principal</button></div>'+body+'</main></div>','MODO CARREIRA');
+  msg.querySelectorAll('[data-career-tab]').forEach(b=>b.onclick=()=>showCareerHub(b.dataset.careerTab));
+  if(tab==='squad')crBindSquad();
+  if(tab==='transfers')crBindTransfers();
+  if(tab==='finance')cmBindFinance();
+  if(tab==='facilities')cmBindFacilities();
+  if(tab==='competitions')cmBindCompetitions();
+  if(tab==='stats')msg.querySelectorAll('tbody tr[data-id]').forEach(tr=>tr.onclick=()=>crOpenPlayer(+tr.dataset.id));
+  $('careerExit').onclick=showMenu;
+  if($('cmPlay'))$('cmPlay').onclick=cmPrepare;
+  if($('cmSim'))$('cmSim').onclick=()=>{$('cmSim').disabled=true;cmSimulate()};
+  if($('careerSeasonEnd'))$('careerSeasonEnd').onclick=crSeasonEndConfirm;
+  if($('careerNew'))$('careerNew').onclick=()=>{if(confirm('Criar uma nova carreira? A carreira atual será substituída.'))showCareerSetup()};
+  setTimeout(()=>{const a=msg.querySelector('.career-nav button.active');if(a&&!document.getElementById('crModal'))a.focus({preventScroll:true})},60);
+  if(scrollY){const m=document.querySelector('.menu-main');if(m)m.scrollTop=scrollY}
 }
 
 function showMenu(){
-  mxSet();svSetStadium(null);kitPick={b:'auto',r:'auto'};
+  cmRestore();mxSet();svSetStadium(null);kitPick={b:'auto',r:'auto'};
   const saved=loadT();
   shell('<img class="hero-logo" src="'+FDG_LOGO+'" alt="Logo Fut Da Galera — FDG"><div class="mode-grid"><button class="mode-card" id="quickMode"><span class="mode-no">01 / JOGO RÁPIDO</span><strong>Amistoso</strong><small>Configure uma partida.</small><span class="arrow">↗</span></button><button class="mode-card" id="champMode"><span class="mode-no">02 / COMPETIÇÕES</span><strong>Campeonatos</strong><small>Libertadores, Champions League e Copa do Brasil.</small><span class="arrow">↗</span></button><button class="mode-card career-card" id="careerMode"><span class="mode-no">03 / GESTÃO DO CLUBE</span><strong>Modo Carreira</strong><small>Assuma um clube e construa sua história.</small><span class="arrow">↗</span></button><button class="mode-card" id="cfgMode"><span class="mode-no">04 / AJUSTES</span><strong>Configurações</strong><small>Gráficos e áudio.</small><span class="arrow">↗</span></button></div>'+(saved?'<p style="margin-top:18px!important;text-align:left;font-size:12px;color:#e8bd63">CAMPEONATO EM ANDAMENTO · Você pode continuar pelo menu Campeonatos.</p>':''));
   document.getElementById('quickMode').onclick=showFriendlyModeChoice;
@@ -6945,6 +7829,7 @@ function statsHTML(){
 }
 function endScreen(r){
   if(OL){endOnline(r);return}
+  if(careerMatch){setPauseButton();cmEndScreen(r);return}
   setPauseButton();const sc='<p>Placar final: '+HK.nb+' '+hs(0)+' × '+hs(1)+' '+HK.nr+'</p>'+statsHTML();
   if(tourMatch){
     let note='';
