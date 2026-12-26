@@ -2177,6 +2177,24 @@ const SV_STADIUMS={
     crowd:{empty:.05,dark:.02,row:.32,bg:'#141824'},
     sky:['#03050b','#0f1626'],apron:'#15301d',wall:'#0f1424',walk:'#343a48',
     grass:['#2e8d4d','#298046'],fog:'0,10,4',fogA:.34},
+  monumental:{name:'Monumental Isidro Romero Carbo',club:'Barcelona SC',monu:true,near:500,camX:130,sc:.75,round:2.2,d0:30,z0:18,
+    tiers:[{n:8,rd:13,rz:7},{w:12},{n:6,rd:13,rz:9}],
+    rimH:8,rimColor:'#8f1d22',rimTop:'#d9a400',screens:false,checker:false,stripes:18,
+    board:{type:'led',h:10,textAll:true,pal:['#c8102e','#f5c400','#15181f'],texts:['BARCELONA S.C.','EL MONUMENTAL','GUAYAQUIL','FUT DA GALERA','2027']},
+    crowd:{empty:.05,dark:0,row:.18,bg:'#e8a20c',pals:{base:['#f5c400','#f5c400','#f5c400','#f5c400','#ffd633','#e89a00','#c8102e','#15161a','#f4f4f6']}},
+    horizon:{kind:'city',color:'#2a1c30',z:0},
+    sky:['#4b5fb0','#a77fb8','#f2a06b','#ffd25a'],apron:'#3c7436',apronFar:true,wall:'#8f1d22',walk:'#b98a3a',
+    grass:['#4a9c3e','#3f8d36'],fog:'255,190,90',fogA:.12},
+  yokohama:{name:'Nissan Stadium (Yokohama)',yoko:true,neutro:true,sc:.75,round:2.5,d0:300,z0:22,
+    tiers:[{n:9,rd:13,rz:6.5},{w:14},{v:20},{n:10,rd:13,rz:9.5}],   // dois anéis: inferior suave e superior mais inclinado
+    facade:'#f7f7f5',   // a fachada entre os anéis é a própria faixa do Japão
+    sign:'NISSAN STADIUM · 横浜国際総合競技場',screens:true,checker:false,stripes:18,
+    roof:{fz:12,dep:170,rise:70,top:'#b9c2cc',fascia:'#e4e9ef',glow:.36},   // aço inox, refletores sob a borda
+    board:{type:'led',h:10,textAll:true,pal:['#0b2f7a','#f4f5f7','#d01c2a'],texts:['NISSAN STADIUM','YOKOHAMA','横浜','FUT DA GALERA','2027']},
+    crowd:{empty:.09,dark:.02,row:.28,bg:'#56627a'},
+    horizon:{kind:'city',color:'#0b1020',z:0},
+    sky:['#040a1c','#112a55','#3d4f78'],apron:'#2f6b3c',apronFar:true,wall:'#8d949e',walk:'#a7adb5',
+    grass:['#339a4c','#2b8a43'],fog:'0,10,4',fogA:.28},
   diurno:{name:'Diurno',sc:.85,
     tiers:[{n:7,rd:15,rz:9},{w:18},{n:3,rd:15,rz:10}],mitre:true,ends:true,
     rimH:16,rimColor:'#bfc6d2',rimTop:'#e6eaf0',
@@ -2186,7 +2204,7 @@ const SV_STADIUMS={
     apron:'#3b7a47',wall:'#8c95a8',walk:'#aeb4c2',
     grass:['#3aa65a','#33994f'],fog:'255,255,255',fogA:.10}
 };
-const SV_IDS=['classico','caldeirao','moderno','varzea','diurno','oval','arredondado','neoquimica','fazendinha','morumbi','maracana','bombonera','vila'];
+const SV_IDS=['classico','caldeirao','moderno','varzea','diurno','oval','arredondado','neoquimica','fazendinha','morumbi','maracana','bombonera','vila','yokohama','monumental'];
 const svQS=(()=>{try{return new URLSearchParams(location.search).get('estadio')}catch(e){return null}})();
 let svOverride=null,svCur=null;
 function svSetStadium(id){svOverride=(id&&SV_STADIUMS[id])?id:null}
@@ -2201,7 +2219,7 @@ function svBuild(sp,tiers){const s=sp.sc,rows=[];let d=(sp.d0||24)*s,z=(sp.z0||1
 function svStd(){
   let id=svOverride||(svQS&&SV_STADIUMS[svQS]?svQS:null);
   if(!id){const n=(HK&&HK.nb)||'';id=SV_IDS.find(k=>svHome(SV_STADIUMS[k],n))||null;
-    if(!id){let h=0;for(let i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;const pool=SV_IDS.filter(k=>!SV_STADIUMS[k].club);id=pool[h%pool.length]}}
+    if(!id){let h=0;for(let i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;const pool=SV_IDS.filter(k=>!SV_STADIUMS[k].club&&!SV_STADIUMS[k].neutro);id=pool[h%pool.length]}}
   if(!svCur||svCur.id!==id){const sp=SV_STADIUMS[id];svCur={id,sp,rows:svBuild(sp),rowsEnd:sp.tiersEnd?svBuild(sp,sp.tiersEnd):null};svSky=null}
   return svCur;
 }
@@ -2428,7 +2446,7 @@ function svRim(kind,len,sp,rows){
 const SV_N=8;
 function svRingPts(sp,d){
   const rho=Math.max(d*.6,Math.min(sp.round*d,(H+2*d)/2-1)),o=[];
-  const C=[[-d+rho,-d+rho,Math.PI],[W+d-rho,-d+rho,1.5*Math.PI],[W+d-rho,H+d-rho,0],[-d+rho,H+d-rho,.5*Math.PI]];
+  const C=[[-d+rho,-d+rho,Math.PI],[W+d-rho,-d+rho,1.5*Math.PI],[W+d-rho,H+(sp.near||0)+d-rho,0],[-d+rho,H+(sp.near||0)+d-rho,.5*Math.PI]];
   for(const c of C)for(let i=0;i<=SV_N;i++){const t=c[2]+i/SV_N*Math.PI/2;o.push([c[0]+Math.cos(t)*rho,c[1]+Math.sin(t)*rho])}
   return o}
 function svRing(rows,sp,d){const k=d.toFixed(2);rows.rc=rows.rc||{};return rows.rc[k]||(rows.rc[k]=svRingPts(sp,d))}
@@ -2452,6 +2470,7 @@ function svStandRound(sp,rows,tm){
     if(r.t==='w'){for(const [a,b] of CH){svChunk(A,r.z0,B,r.z1,a,b);g.fillStyle=sp.walk;g.fill();g.strokeStyle='rgba(255,255,255,.08)';g.lineWidth=1;g.stroke()}continue}
     if(r.t==='v'){const h=r.z1-r.z0;
       for(const [a,b] of CH){svChunk(A,r.z0,B,r.z1,a,b);g.fillStyle=sp.facade||'#15171d';g.fill()}
+      if(sp.yoko)continue;
       if(h>8){for(const [a,b] of CH){svChunk(A,r.z0+h*.76,A,r.z0+h*.88,a,b);g.fillStyle='#c41f2c';g.fill();svChunk(A,r.z0+h*.88,A,r.z1,a,b);g.fillStyle='#f1efe9';g.fill()}}
       for(const [a,b] of CH){svChunk(A,r.z0+h*.25,A,r.z0+h*.65,a,b);if(!svOff){g.fillStyle='#d9bd85';g.fill()}}
       continue}
@@ -2466,6 +2485,8 @@ function svStandRound(sp,rows,tm){
   for(const [a,b] of CH){svChunk(W0,0,W0,r0.z0,a,b);g.fillStyle=sp.wall;g.fill()}
   if(sp.sign){const bh=(sp.board&&sp.board.h)||14;svPlaneText(sp.sign,[W/2,-r0.d0,(r0.z0+bh)/2],1,0,0,0,0,1,(r0.z0-bh)*.75,W*.4,'#f4f6fa',null)}
   if(sp.porticos){svTrelica(rows);svMorumbi(sp,rows)}
+  if(sp.yoko)svYokohama(sp,rows);
+  if(sp.monu)svMonumental(sp,rows,tm);
   // seção cortada no fim de cada lateral (perfil dos degraus em concreto)
   for(const ci of [2*N+2,4*N+3]){
     g.beginPath();let first=true;
@@ -2473,6 +2494,105 @@ function svStandRound(sp,rows,tm){
     add(r0.d0,0);for(const r of rows){add(r.d0,r.z0);add(r.d1,r.z1)}add(rows[n-1].d1,0);
     g.closePath();g.fillStyle='#202636';g.fill();g.strokeStyle='rgba(255,255,255,.08)';g.lineWidth=1;g.stroke();
   }
+}
+// entorno do Monumental (desenhado antes das arquibancadas): esplanada, rua, árvores e postes
+function svMonuFora(sp,rows){
+  const e=rows.end,y0=-(e.d+10),y1=H+900;
+  for(const s of [-1,1]){
+    const X=d=>s<0?-d:W+d,faixa=(a,b,c)=>{svQuad([X(a),y0,0],[X(b),y0,0],[X(b),y1,0],[X(a),y1,0]);g.fillStyle=c;g.fill()};
+    faixa(e.d,e.d+900,'#8d8478');faixa(e.d+215,e.d+330,'#3a3a42');faixa(e.d+270,e.d+274,'#e8c84a');   // esplanada e rua
+    for(let y=y0+40,i=0;y<y1;y+=85,i++){
+      svP(X(e.d+180),y,0);let x=svX,yy=svY,k=svK;
+      g.fillStyle='#5a3d28';g.fillRect(x-2*k,yy-18*k,4*k,18*k);
+      g.fillStyle=i%2?'#2f6b34':'#3c7d3a';g.beginPath();g.arc(x,yy-26*k,15*k,0,7);g.fill();
+      if(i%3===0){svP(X(e.d+355),y,0);x=svX;yy=svY;k=svK;g.fillStyle='#2b2d35';g.fillRect(x-1.5*k,yy-70*k,3*k,70*k);
+        g.fillStyle='#fff3cf';g.fillRect(x-8*k,yy-74*k,16*k,6*k)}}}
+}
+// torcedores sobre fundo transparente: os mosaicos aparecem entre eles
+let svMonuPat=null;
+function svMonuGente(){
+  if(svMonuPat)return svMonuPat;
+  const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
+  let n=4321;const r=()=>(n=(n*1664525+1013904223)>>>0)/4294967296,
+    camisa=['#f5c400','#f5c400','#f5c400','#ffd633','#e89a00','#c8102e','#15161a','#f4f4f6'],pele=['#e3b98f','#c88f66','#8d5a3b','#f2d3b3'];
+  for(let l=0;l<19;l++)for(let k=0;k<52;k++){if(r()<.5)continue;const px=k*5+2+r()*2-1,y=l*7+5;
+    x.fillStyle=camisa[(r()*8)|0];x.fillRect(px-2,y-1,4,4);x.fillStyle=pele[(r()*4)|0];x.beginPath();x.arc(px,y-2.6,1.6,0,7);x.fill()}
+  return svMonuPat=g.createPattern(c,'repeat');
+}
+// MONUMENTAL (Guayaquil): mosaico BSC, anéis de suítes, coberturas em balanço, tribuna 1925 e pilar vermelho
+function svMonumental(sp,rows,tm){
+  const e=rows.end,pat=svCrowd(0,sp),top=rows[rows.length-1],low=rows[0];
+  const Q=(k,u0,u1,d0,z0,d1,z1,c)=>{svQuad(svMap(k,u0,d0,z0),svMap(k,u1,d0,z0),svMap(k,u1,d1,z1),svMap(k,u0,d1,z1));if(c){g.fillStyle=c;g.fill()}};
+  // escadas vermelhas cortando as cadeiras amarelas
+  for(const [k,a,b,n] of [['f',230,1670,9],['l',230,1400,9],['r',230,1400,9]])
+    for(let i=0;i<=n;i++){const u=a+(b-a)*i/n;Q(k,u-4,u+4,low.d0,low.z0,top.d1,top.z1,'#b3232a')}
+  // suítes (palcos): três andares que acompanham a curva, de uma tribuna superior à outra
+  const N=SV_N,I=2*N+1,R=d=>svRing(rows,sp,d),A=R(e.d+4),
+    faixa=(P,z0,Pb,z1,c)=>{svChunk(P,z0,Pb,z1,0,I);g.fillStyle=c;g.fill()},
+    trechos=(passo,fn)=>{let n=0;for(let i=0;i<I;i++){const p=A[i],q=A[i+1],m=Math.max(1,Math.round(Math.hypot(q[0]-p[0],q[1]-p[1])/passo)),
+      L=t=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];for(let j=0;j<m;j++)fn(t=>L((j+t)/m),n++)}},
+    placa=(a,b,z0,z1,c)=>{svQuad([a[0],a[1],z0],[b[0],b[1],z0],[b[0],b[1],z1],[a[0],a[1],z1]);g.fillStyle=c;g.fill()};
+  let z=e.z+4;
+  for(let f=0;f<3;f++){
+    faixa(A,z,A,z+7,f===1?'#c8102e':'#d9d2c5');faixa(A,z+7,A,z+22,'#241b2a');
+    trechos(34,(L,n)=>placa(L(.15),L(.8),z+10,z+18,(n*7+f*13)%5<2?'#ffd98a':'#6c6f8c'));
+    z+=22}
+  trechos(170,L=>placa(L(0),L(.04),e.z,z+12,'#4a3f4c'));
+  const F=R(e.d-42);
+  faixa(R(e.d+34),z+24,F,z+12,'#33303c');faixa(F,z+7,F,z+12,'#a3262d');     // cobertura em balanço
+  svDense(F,0,I,70,(x,y)=>{svP(x,y,z+9);g.fillStyle='#fff3cf';g.fillRect(svX-5*svK,svY-2*svK,10*svK,4*svK)});   // refletores na borda
+  // mosaico "BSC" nas cadeiras do anel inferior, atrás da linha lateral
+  const r0=rows[1],r1=rows[7],dd=r1.d1-r0.d0,dz=r1.z1-r0.z0,L=Math.hypot(dd,dz),dm=(r0.d0+r1.d1)/2,zm=(r0.z0+r1.z1)/2;
+  ['B','S','C'].forEach((t,i)=>svPlaneText(t,[W*(.33+i*.17),-dm,zm],1,0,0,0,-dd/L,dz/L,L*1.15,190,'#2b2a30','#fff0b0'));
+  // parede de fechamento entre os camarotes e as tribunas superiores
+  const ya=A[0][1],h=e.z+94,D1=e.d+111,Z1=e.z+98;
+  for(const k of ['l','r']){
+    const P=(d,z)=>svMap(k,ya,d,z),poli=(pts,c)=>{g.beginPath();pts.forEach((q,i)=>{svP(q[0],q[1],q[2]);i?g.lineTo(svX,svY):g.moveTo(svX,svY)});g.closePath();g.fillStyle=c;g.fill()};
+    poli([P(e.d+2,e.z-4),P(D1,e.z-4),P(D1,Z1+9),P(e.d+2,h)],'#241b2a');
+    for(const f of [22,44,66])poli([P(e.d+2,e.z+f),P(D1,e.z+f),P(D1,e.z+f+2),P(e.d+2,e.z+f+2)],'#33303c');   // juntas do concreto
+    poli([P(e.d+2,h-6),P(D1,Z1+3),P(D1,Z1+11),P(e.d+2,h+2)],'#a3262d');   // acabamento vermelho
+  }
+  // tribunas superiores atrás dos dois gols
+  const a=200,b=1400,d0=e.d+6,z0=e.z+6,d1=d0+105,z1=z0+92;
+  for(const [k,lado] of [['l',-1],['r',1]]){
+    Q(k,a,b,d0,e.z-4,d0,z0,'#8f1d22');
+    Q(k,a,b,d0,z0,d1,z1);svAnchor({d0,z0},lado);svFillPat(pat,svK,svX,svY,3,tm,'#f5c400');
+    for(const u of [a+4,a+175,725,900,1075,1250,b-4])Q(k,u-4,u+4,d0,z0,d1,z1,'#b3232a');
+    Q(k,a,b,d1,z1,d1,z1+9,'#15181f');
+    for(let u=a+6;u<b-14;u+=28)Q(k,u,u+14,d1,z1+2,d1,z1+7,'#f4f4f6');}   // faixa preta e branca no topo
+  // gol direito: "1925" e escudo em mosaico
+  const l=Math.hypot(105,92),vx=105/l,vz=92/l,at=t=>[W+d0+105*t,550,z0+92*t];
+  svPlaneText('1925',at(.78),0,1,0,vx,0,vz,48,220,'#1c1a20','#fff0b0');
+  const esc=(w,t0,t1,c)=>Q('r',550-w,550+w,d0+105*t0,z0+92*t0,d0+105*t1,z0+92*t1,c);
+  esc(72,.14,.6,'#f4f4f6');for(let i=-2;i<=2;i++)Q('r',550+i*27-7,550+i*27+7,d0+105*.14,z0+92*.14,d0+105*.42,z0+92*.42,'#c8102e');
+  esc(72,.42,.47,'#15161a');svPlaneText('BSC',at(.535),0,1,0,vx,0,vz,18,120,'#15161a',null);
+  // torcida por cima dos desenhos (fundo e tribunas superiores)
+  const gente=()=>{svAnchor({d0,z0},0);g.save();g.translate(svX,svY);g.scale(svK,svK);g.fillStyle=svMonuGente();g.fill();g.restore()};
+  Q('f',230,1670,r0.d0,r0.z0,r1.d1,r1.z1);gente();
+  for(const k of ['l','r']){Q(k,a,b,d0,z0,d1,z1);gente()}
+  // gol esquerdo: telão em cima da arquibancada superior
+  for(const u of [420,680])Q('l',u-7,u+7,d1,z1,d1,z1+18,'#2a2d35');
+  Q('l',370,730,d1,z1+16,d1,z1+92,'#0c0e14');Q('l',380,720,d1,z1+22,d1,z1+86,'#f5c400');
+  svPlaneText('BARCELONA S.C.',[-d1,550,z1+66],0,-1,0,0,0,1,30,310,'#15161a',null);
+  svPlaneText('EL MONUMENTAL',[-d1,550,z1+38],0,-1,0,0,0,1,26,310,'#c8102e',null);
+}
+// NISSAN STADIUM (Yokohama): pista de 9 raias, memória da final de 2002 e câmera aérea
+function svYokohama(sp,rows){
+  const ring=d=>svRingPts({round:2.2},d),faixa=(a,b,c)=>{g.beginPath();svAdd(ring(a),0);svAdd(ring(b),0);g.fillStyle=c;g.fill('evenodd')};
+  faixa(202,92,'#2d5c3a');faixa(196,100,'#a9452f');          // entorno e pista
+  g.strokeStyle='rgba(255,255,255,.62)';g.lineWidth=1;
+  for(let i=0;i<=9;i++){g.beginPath();svAdd(ring(101+i*10.4),0);g.stroke()}   // 9 raias
+  // linha de chegada e números das raias na reta do fundo
+  for(let i=0;i<9;i++){const d=106+i*10.4;svPlaneText(String(i+1),[W*.82,-d,0],1,0,0,0,-1,0,8,12,'#ffffff',null)}
+  g.strokeStyle='#ffffff';g.lineWidth=2;g.beginPath();svP(W*.85,-101,0);g.moveTo(svX,svY);svP(W*.85,-195,0);g.lineTo(svX,svY);g.stroke();
+  // a fachada entre os anéis é a faixa: sóis nascentes e frases alternados direto sobre ela
+  const v=rows.find(r=>r.t==='v');
+  if(v){const h=v.z1-v.z0,y=-v.d0,z=v.z0+h*.5;
+    for(const f of [.06,.5,.94]){svP(W*f,y,z);g.fillStyle='#bc002d';g.beginPath();g.arc(svX,svY,h*.38*svK,0,7);g.fill()}
+    for(const [f,t] of [[.28,'がんばれ日本'],[.72,'NIPPON · 日本']])svPlaneText(t,[W*f,y,z],1,0,0,0,0,1,h*.68,W*.3,'#bc002d',null)}
+  // câmera aérea em cabo sobre a reta do fundo
+  g.strokeStyle='rgba(10,12,18,.8)';g.lineWidth=1;g.beginPath();svP(-60,-150,72);g.moveTo(svX,svY);svP(W+60,-150,72);g.lineTo(svX,svY);g.stroke();
+  svP(W*.3,-150,72);g.fillStyle='#14171f';g.fillRect(svX-6*svK,svY-3*svK,12*svK,9*svK);
 }
 // teto em anel (estádios cobertos)
 function svRoofRound(sp,rows){
@@ -3607,7 +3727,7 @@ function svScene(){
   else if(sp.maraca)svMaracana(sp,rows,tm);
   else if(sp.boca)svBombonera(sp,tm,rows,rE);
   else if(sp.vila)svVila(sp,tm);
-  else if(sp.round){svStandRound(sp,rows,tm);if(sp.roof)svRoofRound(sp,rows);else svRimRound(sp,rows)}
+  else if(sp.round){if(sp.monu)svMonuFora(sp,rows);svStandRound(sp,rows,tm);if(sp.roof)svRoofRound(sp,rows);else svRimRound(sp,rows)}
   else{
   const AW=mxHalf()?{far:{from:.5},r:{from:0}}:sp.away;
   svStand('f',W,tm,sp,rows,AW?(AW.far||null):{from:.87});svDetails('f',W,sp,rows);
@@ -7624,7 +7744,7 @@ document.addEventListener('keydown',e=>{
 // Usada no amistoso e antes de cada jogo dos campeonatos. cfg: {eyebrow,a,b,fixedDur,state,onStart,onBack,onCancel}
 function msAutoStadium(name){
   let id=SV_IDS.find(k=>svHome(SV_STADIUMS[k],name))||null;
-  if(!id){let h=0;for(let i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))>>>0;const pool=SV_IDS.filter(k=>!SV_STADIUMS[k].club);id=pool[h%pool.length]}
+  if(!id){let h=0;for(let i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))>>>0;const pool=SV_IDS.filter(k=>!SV_STADIUMS[k].club&&!SV_STADIUMS[k].neutro);id=pool[h%pool.length]}
   return id;
 }
 function msStadiumArt(id){
