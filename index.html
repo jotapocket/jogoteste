@@ -5359,7 +5359,14 @@ TEAMS.forEach(t=>{
   t.formation=TEAM_FORMATIONS[t.name]||(t.rt>=85?'4-3-3':t.rt<=71?'5-3-2':'4-4-2');
 });
 // Qualidade individual: a nota técnica (rt) também define as estrelas e os atributos.
-function teamStars(team){return Math.max(.5,Math.min(5,Math.round((1+(team.rt-67)*4/25)*2)/2))}
+// Força exibida: nas telas de carreira vem do elenco atual; fora delas, da força base do time.
+function teamForce(team){
+  if(document.querySelector('#msg .career-screen')&&!document.getElementById('careerClub')&&CAREER&&crReady()&&team.conf!=='SEL'){
+    const sq=crSquad(TEAMS.indexOf(team));if(sq.length)return Math.round(crClubStrength(sq,team.formation,team.rt));
+  }
+  return team.rt;
+}
+function teamStars(team){return Math.max(.5,Math.min(5,Math.round((1+(teamForce(team)-67)*4/25)*2)/2))}
 function teamForSide(side){return TEAMS[side==='b'?selB:selR]||TEAMS[0]}
 function teamQuality(side){const rt=Math.max(67,Math.min(92,teamForSide(side).rt));return .9+(rt-67)/25*.2}
 function starsHTML(team){const n=teamStars(team);let out='';for(let i=1;i<=5;i++){const type=n>=i?'full':n>=i-.5?'half':'empty';out+='<span class="star-'+type+'">★</span>'}return '<span class="team-stars" aria-label="'+n+' de 5 estrelas">'+out+'</span>'}
@@ -7827,7 +7834,7 @@ function cmOverviewHTML(){
    +cmItem(lp?lp.c.n:'Liga',lp&&lp.row.j?lp.pos+'º de '+lp.n+' · '+lp.row.p+' pts':'Ainda não começou')
    +cmItem('Campanha (V-E-D)',rec[0]+'-'+rec[1]+'-'+rec[2]+' · gols '+rec[3]+':'+rec[4])
    +cmItem('Últimos jogos',cmForm())
-   +cmItem('Elenco',crSquadSummary())
+   +cmItem('Elenco',crSquadSummary())+cmItem('Força do elenco',(f=>f+' '+starsHTML({...TEAMS[CAREER.club],rt:f}))(Math.round(crClubStrength(crSquad(CAREER.club),TEAMS[CAREER.club].formation,TEAMS[CAREER.club].rt))))
     +cmItem('Craques do time',crSquad(CAREER.club).slice().sort((a,b)=>b.ovr-a.ovr).slice(0,3).map(p=>p.n+' ('+p.ovr+')').join(', '))
    +cmItem('CT · Base · Estádio',f.ct+' · '+f.base+' · '+f.est+' (de 12)')
    +cmItem('Propostas pendentes',(CAREER.offers||[]).length)
@@ -8997,7 +9004,7 @@ crGenSquad=function(ci,seed,used,firstId){
   lim.forEach(([pos,,,side],i)=>{for(let j=0;j<n[i];j++){
     const starters={GK:1,ZAG:2,LAT:1,MEI:3,ATA:3}[pos];
     const tier=j===0?'K':j<starters?'S':r()<.65?'R':'Y',T=CR_TIER[tier];
-    const tg=crClamp(rt+T.mu+CR_POSADJ[pos]+1+crGauss(r)*T.sd,38,95);
+    const tg=crClamp(rt+T.mu+CR_POSADJ[pos]+1+ajusteSetor(t,ci,pos)+crGauss(r)*T.sd,38,95);
     const age=crClamp(Math.round(T.age[0]+crGauss(r)*T.age[1]),T.age[2],T.age[3]);
     const nn=r()<crClamp(F[0],.3,.97)?country:crWeighted(F[1],r);
     const nat=CR_NAT_IDX[nn]!==undefined?CR_NAT_IDX[nn]:CR_NAT_IDX[crCountryKey(country)];
@@ -9006,7 +9013,19 @@ crGenSquad=function(ci,seed,used,firstId){
   }});
   return out;
 };
-TEAMS.forEach(t=>t.base=t.rt);
+// ===== Força 2026 =====
+const FORCA_ALVO={'Real Madrid':89,'Barcelona':89,'Paris Saint-Germain':91,'Bayern de Munique':90,'Arsenal':90,'Manchester City':88,'Liverpool':85,'Inter de Milão':86,'Atlético de Madrid':84,'Manchester United':83,'Chelsea':82,'Aston Villa':82,'Borussia Dortmund':83,'Napoli':82,'Juventus':81,'Milan':81,'Flamengo':82,'Palmeiras':82,'Cruzeiro':79,'Fluminense':77,'Bahia':76,'Athletico-PR':75,'Santos':75,'Bragantino':74,'Red Bull Bragantino':74,'Vasco':74,'Atlético-MG':75,'São Paulo':74,'Corinthians':74,'Grêmio':74,'Coritiba':71,'Vitória':72,'Mirassol':72,'Botafogo':73,'Internacional':73,'Remo':69,'Chapecoense':68,'River Plate':77,'Boca Juniors':76,'Peñarol':74,'Racing Club':74,'Estudiantes':75};
+// setor [fraco, forte] de cada clube; os demais recebem um par fixo sorteado
+const PERFIL={'Real Madrid':['ZAG','ATA'],'Barcelona':['ZAG','MEI'],'Paris Saint-Germain':['GK','ATA'],'Bayern de Munique':['ZAG','ATA'],'Arsenal':['ATA','ZAG'],'Manchester City':['LAT','ATA'],'Liverpool':['ZAG','ATA'],'Flamengo':['GK','MEI'],'Palmeiras':['MEI','ZAG'],'Cruzeiro':['ZAG','MEI'],'Fluminense':['ZAG','GK'],'Corinthians':['ATA','GK']};
+const PESO={GK:1,ZAG:2,LAT:2,MEI:3,ATA:3};
+function ajusteSetor(t,ci,pos){
+  let p=PERFIL[t.name];
+  if(!p){const k=Object.keys(PESO),h=crHash(ci,5531)>>>0,a=h%5;p=[k[a],k[(a+1+(h>>>8)%4)%5]]}
+  return pos===p[0]?-6:pos===p[1]?Math.min(5,6*PESO[p[0]]/PESO[p[1]]):0;
+}
+// valores base calibrados para o time titular chegar na força desejada
+const BASE_2026={'Real Madrid':88,'Barcelona':87,'Paris Saint-Germain':90.5,'Bayern de Munique':89.3,'Arsenal':90.3,'Manchester City':86.8,'Liverpool':84.3,'Inter de Milão':84.5,'Atlético de Madrid':82.9,'Manchester United':83.3,'Chelsea':81.2,'Aston Villa':80.3,'Borussia Dortmund':82.8,'Napoli':81.1,'Juventus':80.6,'Milan':78.5,'Flamengo':80.2,'Palmeiras':81.6,'Cruzeiro':78.4,'Fluminense':75.7,'Bahia':76,'Athletico-PR':74.1,'Santos':74,'Bragantino':74.9,'Vasco':73.3,'Atlético-MG':74.4,'São Paulo':72.8,'Corinthians':75.2,'Grêmio':72.3,'Coritiba':70.1,'Vitória':70.6,'Mirassol':70.2,'Botafogo':72.2,'Internacional':73,'Remo':67.2,'Chapecoense':66.4,'River Plate':76.9,'Boca Juniors':75.2,'Peñarol':72,'Racing Club':72.8,'Estudiantes':74.6};
+TEAMS.forEach(t=>t.base=BASE_2026[t.name]??t.rt);
 const XI_BASE=crIndexByClub(crGenAll(0));
 // seleções: os melhores jogadores de cada nacionalidade entre os clubes (completa com gerados se faltar)
 {const pool=crGenAll(0).filter(p=>!crIsSel(p.club)),need={GK:3,ZAG:5,LAT:4,MEI:7,ATA:6};
@@ -9040,6 +9059,11 @@ function xiGet(ci,form,car,user){
   return auto.map((a,i)=>by.get(ids[i])||(used.has(a&&a.id)?list.find(p=>!used.has(p.id)&&p.pos===a.pos)||a:a));
 }
 TEAMS.forEach((t,i)=>{const xi=xiAuto(XI_BASE.get(i)||[],t.formation).filter(Boolean);if(xi.length)t.rt=Math.round(xi.reduce((s,p)=>s+p.ovr,0)/xi.length)});
+// atualiza as estrelas quando uma tela da carreira é desenhada
+new MutationObserver(()=>{for(const el of document.querySelectorAll('#msg .career-screen .club-badge')){
+  const c=el.querySelector('[data-team]'),st=el.querySelector('.team-stars'),t=c&&TEAMS.find(x=>x.name===c.dataset.team);
+  if(!t||!st)continue;const h=starsHTML(t);if(!h.includes('aria-label="'+st.getAttribute('aria-label')+'"'))st.outerHTML=h;
+}}).observe(document.getElementById('msg'),{childList:true,subtree:true});
 function xiNums(list){
   const m=new Map(),u=new Set();let gk=0;
   for(const p of [...list].sort((a,b)=>a.id-b.id)){
