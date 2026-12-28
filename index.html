@@ -2455,9 +2455,18 @@ const SV_STADIUMS={
     crowd:{empty:.08,dark:-.04,row:.10,bg:'#5d6377'},
     sky:['#4f9be0','#bfe0f8'],clouds:true,horizon:{color:'#5c9a63',kind:'hills',z:'top'},
     apron:'#3b7a47',wall:'#8c95a8',walk:'#aeb4c2',
-    grass:['#3aa65a','#33994f'],fog:'255,255,255',fogA:.10}
+    grass:['#3aa65a','#33994f'],fog:'255,255,255',fogA:.10},
+  // SPOTIFY CAMP NOU (Barcelona): 3 anéis blaugrana, anel VIP, cobertura de cabos e 3 telões
+  campnou:{name:'Spotify Camp Nou',club:'Barcelona',camp:true,sc:.55,round:2.4,d0:34,z0:14,
+    tiers:[{n:7,rd:12,rz:6.5},{w:12},{n:6,rd:12,rz:8.5},{v:12},{w:6},{v:7},{n:7,rd:11,rz:9.5}],
+    facade:'#2a2f52',ay:440,screens:false,checker:false,stripes:18,
+    roof:{fz:8,dep:100,rise:30,top:'#e8e6df',fascia:'#f6f4ee',strip:'#a50044',glow:.3},
+    board:{type:'led',h:10,textAll:true,pal:['#a50044','#004d98','#edbb00'],texts:['FC BARCELONA','MÉS QUE UN CLUB','SPOTIFY CAMP NOU','VISCA EL BARÇA','FUT DA GALERA']},
+    crowd:{empty:.04,dark:0,row:.16,bg:'#33204a',pals:{base:['#a50044','#a50044','#a50044','#004d98','#004d98','#004d98','#edbb00','#f4f4f6','#20263c']}},
+    sky:['#040817','#101f4d','#3b2c5e'],apron:'#2f7a3a',apronFar:true,wall:'#0a2a63',walk:'#c9c5bb',
+    grass:['#35994a','#2c8a42'],fog:'0,10,4',fogA:.18}
 };
-const SV_IDS=['classico','caldeirao','moderno','varzea','diurno','oval','arredondado','neoquimica','fazendinha','morumbi','maracana','bombonera','vila','yokohama','monumental','centenario'];
+const SV_IDS=['classico','caldeirao','moderno','varzea','diurno','oval','arredondado','neoquimica','fazendinha','morumbi','maracana','bombonera','vila','yokohama','monumental','centenario','campnou'];
 const svQS=(()=>{try{return new URLSearchParams(location.search).get('estadio')}catch(e){return null}})();
 let svOverride=null,svCur=null;
 function svSetStadium(id){svOverride=(id&&SV_STADIUMS[id])?id:null}
@@ -2475,6 +2484,7 @@ function svStd(){
     if(!id){let h=0;for(let i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;const pool=SV_IDS.filter(k=>!SV_STADIUMS[k].club&&!SV_STADIUMS[k].neutro);id=pool[h%pool.length]}}
   if(!svCur||svCur.id!==id){const sp=SV_STADIUMS[id];svCur={id,sp,rows:svBuild(sp),rowsEnd:sp.tiersEnd?svBuild(sp,sp.tiersEnd):null};svSky=null}
   SV.ay=svCur.sp.ay||362;SV.follow=svCur.sp.follow||.6;            // enquadramento próprio do estádio
+  if(svCur.sp.camp){const t=Math.max(0,Math.min(1,((cam.y||H/2)-420)/320));SV.ay=468-123*t}
   return svCur;
 }
 // kind: 'f' = fundo (atrás da linha lateral distante), 'l' / 'r' = atrás de cada gol
@@ -2698,7 +2708,14 @@ function svRim(kind,len,sp,rows){
 // [2N+2..3N+2] próximo-dir, [3N+3..4N+3] próximo-esq. Entre os cantos os pontos se ligam em reta.
 // O lado próximo da câmera não é desenhado (ela fica deste lado), as laterais são cortadas no início dos cantos próximos.
 const SV_N=8;
+const SV_CF=1.09,SV_CP=6;
+const svCnY=(x,d)=>H/2-(H/2+d)*SV_CF*Math.pow(Math.max(0,1-Math.pow(Math.abs(x-W/2)/((W/2+d)*SV_CF),SV_CP)),1/SV_CP);
+const svCnX=(y,d)=>W/2-(W/2+d)*SV_CF*Math.pow(Math.max(0,1-Math.pow(Math.abs(y-H/2)/((H/2+d)*SV_CF),SV_CP)),1/SV_CP);
 function svRingPts(sp,d){
+  if(sp.camp){const o=[],a=(W/2+d)*SV_CF,b=(H/2+d)*SV_CF,f=v=>Math.sign(v)*Math.pow(Math.abs(v),2/SV_CP);
+    for(let i=0;i<2*SV_N+2;i++){const t=Math.PI-.6+i/(2*SV_N+1)*(Math.PI+1.2);o.push([W/2+a*f(Math.cos(t)),H/2+b*f(Math.sin(t))])}
+    for(let i=0;i<2*SV_N+2;i++)o.push(o[i<=SV_N?2*SV_N+1:0]);   // metade de cá fica fora da câmera
+    return o}
   const rho=Math.max(d*.6,Math.min(sp.round*d,(H+2*d)/2-1)),o=[];
   const C=[[-d+rho,-d+rho,Math.PI],[W+d-rho,-d+rho,1.5*Math.PI],[W+d-rho,H+(sp.near||0)+d-rho,0],[-d+rho,H+(sp.near||0)+d-rho,.5*Math.PI]];
   for(const c of C)for(let i=0;i<=SV_N;i++){const t=c[2]+i/SV_N*Math.PI/2;o.push([c[0]+Math.cos(t)*rho,c[1]+Math.sin(t)*rho])}
@@ -2717,6 +2734,151 @@ function svDense(ring,i0,i1,step,fn){const n=ring.length;
     for(let j=0;j<m;j++){const t=j/m;fn(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t)}}}
 // ponto fixo do mundo para ancorar a textura da torcida (0 = fundo, -1 = lateral esq., 1 = lateral dir.)
 function svAnchor(r,side){side?svP(side<0?-r.d0:W+r.d0,H/2,r.z0):svP(W/2,-r.d0,r.z0)}
+// SPOTIFY CAMP NOU: camarotes, mosaicos nas cadeiras, senyeras, bandeiras e telões
+function svCampVIP(A,z,h,CH){
+  for(const [a,b] of CH){svChunk(A,z+h*.18,A,z+h*.82,a,b);g.fillStyle='#14213f';g.fill()}
+  g.fillStyle='rgba(255,226,160,.85)';
+  const luz=(x,y)=>{svP(x,y,z+h*.5);const k=svK;g.fillRect(svX-7*k,svY-h*.22*k,14*k,h*.44*k)};
+  svDense(A,0,2*SV_N+2,24,luz);svDense(A,4*SV_N+3,4*SV_N+4,24,luz);
+}
+const svCampAnel=(rows,ri)=>rows.slice(0,ri).filter(q=>q.t==='w').length;
+const svCnCache={};
+function svCnPat(nome,fn){
+  if(!svCnCache[nome]){const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
+    let s=4321+nome.length*71+nome.charCodeAt(0);fn(x,()=>(s=(s*1664525+1013904223)>>>0)/4294967296);svCnCache[nome]=g.createPattern(c,'repeat')}
+  return svCnCache[nome];
+}
+function svCnFill(pat,fb,d,z){
+  svP(W/2,svCnY(W/2,d),z);
+  const o=Math.round(d*7+z*3);
+  if(pat.setTransform)pat.setTransform(new DOMMatrix([svK,0,0,svK,svX+(o*23%256)*svK,svY-(o*29%128)*svK]));
+  g.fillStyle=CFG.publico?pat:fb;g.fill();
+}
+// cadeiras: anel de baixo vermelho, do meio grená e azul, de cima azul arroxeado; escadas cinzas
+function svCampSeats(A,B,r,anel,CH){
+  const cor=[['#d0142f','#c3112c','#d0142f','#b50f2b'],['#c3112c','#b31038','#23418f','#c3112c'],['#2d2b72','#35327e','#2d2b72','#8d1746']][anel];
+  const pat=svCnPat('s'+anel,(x,rnd)=>{x.fillStyle='#3a1030';x.fillRect(0,0,256,128);
+    for(let y=0;y<128;y+=6.4)for(let px=0;px<256;px+=4){x.fillStyle=cor[(rnd()*4)|0];x.fillRect(px,y,3.2,4.4)}});
+  for(const [a,b] of CH){svChunk(A,r.z0,B,r.z1,a,b);if(!svOff)svCnFill(pat,cor[0],r.d0,r.z0)}
+  g.strokeStyle='#8c90a6';g.lineWidth=2;g.beginPath();
+  for(let i=0;i<2*SV_N+1;i++)for(const t of [.5]){
+    const m=R=>[R[i][0]+(R[i+1][0]-R[i][0])*t,R[i][1]+(R[i+1][1]-R[i][1])*t],p=m(A),q=m(B);
+    svP(p[0],p[1],r.z0);g.moveTo(svX,svY);svP(q[0],q[1],r.z1);g.lineTo(svX,svY)}
+  g.stroke();
+}
+// desenha num plano inclinado do fundo: (x, centro do anel); 100 unidades = altura do anel
+function svCnPlano(rows,anel,x,fn){
+  const t=rows.filter((r,i)=>r.t==='c'&&svCampAnel(rows,i)===anel),a=t[0],b=t[t.length-1],dd=b.d1-a.d0,dz=b.z1-a.z0,L=Math.hypot(dd,dz);
+  const yy=svCnY(x,a.d0+dd/2);
+  svP(x,yy,a.z0+dz/2);const x0=svX,y0=svY;
+  svP(x+100,yy,a.z0+dz/2);const ux=(svX-x0)/100,uy=(svY-y0)/100;
+  svP(x,yy-dd/L*50,a.z0+dz/2+dz/L*50);const vx=(x0-svX)/50,vy=(y0-svY)/50;
+  g.save();g.transform(ux,uy,vx,vy,x0,y0);g.scale(L/100,L/100);fn();g.restore();
+}
+let svCnEscudo=null,svCnPix=null;
+function svCampMosaico(sp,rows,tm){
+  if(!svCnEscudo&&TEAM_LOGOS['Barcelona']){svCnEscudo=new Image();svCnEscudo.src=TEAM_LOGOS['Barcelona']}
+  if(!svCnPix&&svCnEscudo&&svCnEscudo.complete&&svCnEscudo.naturalWidth){
+    svCnPix=document.createElement('canvas');svCnPix.width=svCnPix.height=42;svCnPix.getContext('2d').drawImage(svCnEscudo,0,0,42,42)}
+  const txt=(t,y,f,c,w)=>{g.font='bold '+f+'px Trebuchet MS';g.textAlign='center';g.textBaseline='middle';g.fillStyle=c;g.fillText(t,0,y,w)};
+  // escudo do próprio jogo "pixelado" em cadeiras, no anel do meio
+  svCnPlano(rows,1,W*.13,()=>{if(svCnPix){const m=g.imageSmoothingEnabled;g.imageSmoothingEnabled=false;g.drawImage(svCnPix,-56,-56,112,112);g.imageSmoothingEnabled=m}else txt('FCB',0,54,'#ffd21f')});
+  svCnPlano(rows,1,W*.52,()=>txt('MÉS QUE UN CLUB',0,62,'#ffd21f',W*.95));
+  svCnPlano(rows,1,W*.9,()=>{g.fillStyle='#ffd21f';g.beginPath();g.arc(0,0,44,0,7);g.fill();txt('1899',2,32,'#163a86')});
+  // senyera no anel de cima
+  svCnPlano(rows,2,W*.14,()=>{for(let i=0;i<9;i++){g.fillStyle=i%2?'#c8102e':'#ffd21f';g.fillRect(-100+i*22.3,-42,22.5,84)}});
+  for(const [x,u,d] of [[0,-1,1],[W,1,1]]){const t=rows.filter((r,i)=>r.t==='c'&&svCampAnel(rows,i)===1),a=t[0],b=t[t.length-1],m=(a.d0+b.d1)/2,L=Math.hypot(b.d1-a.d0,b.z1-a.z0);
+    svPlaneText('BARÇA',[u<0?svCnX(H/2,m):W-svCnX(H/2,m),H/2,(a.z0+b.z1)/2],0,u,0,u*(b.d1-a.d0)/L,0,(b.z1-a.z0)/L,L*.8,H*.7,'#ffd21f',null)}
+  // torcida por cima das pinturas (fundo transparente)
+  if(!CFG.publico)return;
+  const CH=svChunks(),N=SV_N;
+  const gente=(nome,cores)=>svCnPat(nome+cores[0]+cores[1],(x,rnd)=>{for(let y=5;y<128;y+=7)for(let px=2;px<256;px+=5){
+    if(rnd()>.42)continue;x.fillStyle=cores[(rnd()*cores.length)|0];x.fillRect(px-1.8,y-1,3.8,4);
+    x.fillStyle=['#e3b98f','#c88f66','#8d5a3b','#f2d3b3'][(rnd()*4)|0];x.beginPath();x.arc(px,y-2.6,1.6,0,7);x.fill()}});
+  const casa=gente('casa',['#a50044','#004d98','#a50044','#004d98','#edbb00','#f4f4f6']),
+        fora=gente('fora',[(HK&&HK.vr)||'#f4f4f6',(HK&&HK.vr)||'#f4f4f6',(HK&&HK.r&&HK.r.c2)||'#222222']);
+  rows.forEach((r,ri)=>{if(r.t!=='c')return;const A=svRing(rows,sp,r.d0),B=svRing(rows,sp,r.d1),
+      pula=state==='cut'&&CUT&&CUT.type==='gol'&&CFG.anim&&!svGolFora()?Math.abs(Math.sin(tm*9+ri*1.9))*8:0;
+    const pinta=(i0,i1,pat,dy)=>{svChunk(A,r.z0,B,r.z1,i0,i1);if(!svOff)svCnFill(pat,'transparent',r.d0,r.z0+dy)};
+    for(const [a,b] of CH)pinta(a,b,casa,pula);
+    if(svCampAnel(rows,ri)===2)pinta(N+1+(N>>1),2*N+1,fora,0)});
+}
+function svCampNou(sp,rows,tm){
+  const e=rows.end,N=SV_N,I=2*N+1;
+  // faixas de LED azuis nos parapeitos
+  for(const r of rows.filter(r=>r.t==='v').slice(0,1)){const A=svRing(rows,sp,r.d0),z=r.z1;
+    svChunk(A,z-5,A,z+2,0,I);g.fillStyle='#0b4ea2';g.fill();
+    for(let i=0;i<6;i++)svPlaneText(i%2?'MÉS QUE UN CLUB':'FC BARCELONA',[W*(i+.5)/6,svCnY(W*(i+.5)/6,r.d0)+1,z-1.5],1,0,0,0,0,1,6,W/7,'#ffe27a',null)}
+  // grada d'animació (atrás do gol esquerdo) agitando bandeiras; mais forte no gol da casa
+  const gol=svGol(),r=rows[3];
+  for(let i=0;i<11;i++){const y=H*(i+.5)/11;svP(svCnX(y,r.d0),y,r.z0+4);const x0=svX,y0=svY,k=svK,o=Math.sin(tm*(gol?9:3)+i*1.7)*(gol?9:4)*k;
+    g.strokeStyle='#d8d8dc';g.lineWidth=Math.max(1,1.5*k);g.beginPath();g.moveTo(x0,y0);g.lineTo(x0+o,y0-34*k);g.stroke();
+    for(let j=0;j<4;j++){g.fillStyle=i%3===2?(j%2?'#c8102e':'#ffd21f'):(j%2?'#004d98':'#a50044');g.fillRect(x0+o+j*6*k,y0-34*k+Math.sin(tm*6+i+j)*2*k,6.5*k,15*k)}}
+  svCampProfundidade(sp,rows);
+  // cobertura em 3D real: todos os pontos passam por svP, então acompanha a câmera e a perspectiva
+  const Ao=svRing(rows,sp,e.d+6),Ai=svRing(rows,sp,e.d*.4),Ar=svRing(rows,sp,e.d*.12),zo=e.z+20,zi=188,zr=232;
+  const lerp=(R,i,t)=>[R[i][0]+(R[i+1][0]-R[i][0])*t,R[i][1]+(R[i+1][1]-R[i][1])*t];
+  const pr=(p,z)=>{svP(p[0],p[1],z);return [svX,svY]};
+  const forma=(pts,c)=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.fillStyle=c;g.fill()};
+  const linha=(pts,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke()};
+  const P=[];   // fatias de tamanho parecido em volta do estádio
+  for(let i=0;i<I;i++){const m=Math.max(1,Math.round(Math.hypot(Ao[i+1][0]-Ao[i][0],Ao[i+1][1]-Ao[i][1])/110));
+    for(let j=0;j<=(i===I-1?m:m-1);j++){const t=j/m;P.push({a:lerp(Ao,i,t),b:lerp(Ai,i,t),c:lerp(Ar,i,t)})}}
+  const topo=P.map(p=>pr(p.a,e.z)),O=P.map(p=>pr(p.a,zo)),T=P.map(p=>pr(p.b,zi)),Rg=P.map(p=>pr(p.c,zr));
+  const M=P.length-1;
+  // vão aberto entre o último degrau e a cobertura, com pilares
+  for(let i=0;i<M;i++){forma([topo[i],topo[i+1],O[i+1],O[i]],'#141a38');linha([topo[i],O[i]],'#b9b7c4',1.5)}
+  // forro branco da cobertura, com vigas radiais
+  for(let i=0;i<M;i++){forma([O[i],O[i+1],T[i+1],T[i]],i%2?'#e4e2ea':'#cbc9d4');linha([O[i],T[i]],'#817e90',1.2)}
+  linha(O,'#6f6c7e',2);
+  linha(T,'#35323f',6);linha(T.map(q=>[q[0],q[1]+4]),'#d8d6e0',1.5);
+  // anel de tensão suspenso, preso por cabos
+  for(let i=0;i<=M;i+=2)linha([T[i],Rg[i]],'rgba(215,218,235,.45)',1);
+  linha(Rg,'#4a4756',5);linha(Rg.map(q=>[q[0],q[1]-3]),'#c9c6d6',1.5);
+  // refletores na borda interna
+  g.fillStyle='#fff6d8';g.beginPath();
+  for(let i=1;i<M;i+=2){g.moveTo(T[i][0]+2.5,T[i][1]+1);g.arc(T[i][0],T[i][1]+1,2.5,0,7)}g.fill();
+  // telões presos no anel: placas em pé no mundo, com a mesma projeção do campo
+  const pl=(score?hs(0):0)+' x '+(score?hs(1):0);
+  for(const l of [-1,1]){
+    const cx=W/2+l*470,y0=svCnY(cx-95,e.d*.3),y1=svCnY(cx+95,e.d*.3),ym=(y0+y1)/2,uy=(y1-y0)/190,
+          q=(dx,z)=>pr([cx+dx,ym+dx*uy],z),z0=193,z1=243;
+    forma([q(-95,z1),q(95,z1),q(95,z0),q(-95,z0)],'#14151c');
+    linha([q(-95,z1),q(95,z1),q(95,z0),q(-95,z0),q(-95,z1)],'#565366',2);
+    svPlaneText('SPOTIFY CAMP NOU',[cx,ym,z1-12],1,uy,0,0,0,1,13,170,'#ffffff',null);
+    svPlaneText('BARÇA  '+pl,[cx,ym,z0+17],1,uy,0,0,0,1,23,176,'#ffd21f',null)}
+}
+// profundidade: fileiras, escadas radiais e sombra sob cada balanço
+function svCampProfundidade(sp,rows){
+  const I=2*SV_N+1;
+  const traco=(R,z)=>{for(let i=0;i<=I;i++){svP(R[i][0],R[i][1],z);i?g.lineTo(svX,svY):g.moveTo(svX,svY)}};
+  // fileiras
+  g.strokeStyle='rgba(8,6,22,.28)';g.lineWidth=1;g.beginPath();
+  for(const r of rows)if(r.t==='c')traco(svRing(rows,sp,r.d0),r.z0);
+  g.stroke();
+  // blocos de cada anel (seguidos), com escadas que convergem em perspectiva
+  const blocos=[];let cur=null;
+  for(const r of rows){if(r.t==='c'){if(!cur){cur=[];blocos.push(cur)}cur.push(r)}else cur=null}
+  blocos.forEach((bl,n)=>{
+    const u=bl[0],v=bl[bl.length-1],A=svRing(rows,sp,u.d0),B=svRing(rows,sp,v.d1);
+    g.strokeStyle='rgba(205,202,214,.75)';g.lineWidth=1.6;g.beginPath();
+    let resto=60;
+    for(let i=0;i<I;i++){
+      const L=Math.hypot(A[i+1][0]-A[i][0],A[i+1][1]-A[i][1]);
+      for(;resto<L;resto+=150){const t=resto/L,
+        p=[A[i][0]+(A[i+1][0]-A[i][0])*t,A[i][1]+(A[i+1][1]-A[i][1])*t],q=[B[i][0]+(B[i+1][0]-B[i][0])*t,B[i][1]+(B[i+1][1]-B[i][1])*t];
+        svP(p[0],p[1],u.z0);g.moveTo(svX,svY);svP(q[0],q[1],v.z1);g.lineTo(svX,svY)}
+      resto-=L}
+    g.stroke();
+    // sombra do anel de cima caindo sobre o fundo deste anel
+    if(n<blocos.length-1)for(const [f,al] of [[.62,.22],[.82,.28]]){
+      const d=u.d0+(v.d1-u.d0)*f,z=u.z0+(v.z1-u.z0)*f;
+      svChunk(svRing(rows,sp,d),z,B,v.z1,0,I);g.fillStyle='rgba(5,4,18,'+al+')';g.fill()}
+  });
+  // parapeitos claros marcando a frente de cada anel
+  for(const bl of blocos.slice(1)){g.strokeStyle='#e6e3ee';g.lineWidth=2.5;g.beginPath();traco(svRing(rows,sp,bl[0].d0),bl[0].z0+1);g.stroke()}
+}
+
 function svStandRound(sp,rows,tm){
   const home=svCrowd(0,sp),vis=svCrowd(1,sp),N=SV_N,n=rows.length,CH=svChunks(),shade=sp.crowd.dark+.04,aw0=N+1+(N>>1);
   for(let ri=n-1;ri>=0;ri--){
@@ -2724,16 +2886,19 @@ function svStandRound(sp,rows,tm){
     if(r.t==='w'){for(const [a,b] of CH){svChunk(A,r.z0,B,r.z1,a,b);g.fillStyle=sp.walk;g.fill();g.strokeStyle='rgba(255,255,255,.08)';g.lineWidth=1;g.stroke()}continue}
     if(r.t==='v'){const h=r.z1-r.z0;
       for(const [a,b] of CH){svChunk(A,r.z0,B,r.z1,a,b);g.fillStyle=sp.facade||'#15171d';g.fill()}
+      if(sp.camp){if(h>6)svCampVIP(A,r.z0,h,CH);continue}
       if(sp.yoko)continue;
       if(h>8){for(const [a,b] of CH){svChunk(A,r.z0+h*.76,A,r.z0+h*.88,a,b);g.fillStyle='#c41f2c';g.fill();svChunk(A,r.z0+h*.88,A,r.z1,a,b);g.fillStyle='#f1efe9';g.fill()}}
       for(const [a,b] of CH){svChunk(A,r.z0+h*.25,A,r.z0+h*.65,a,b);if(!svOff){g.fillStyle='#d9bd85';g.fill()}}
       continue}
+    if(sp.camp){svCampSeats(A,B,r,svCampAnel(rows,ri),CH);continue}
     const dark=Math.max(0,shade+ri/n*sp.crowd.row),H1=svTint(home,dark),aw=sp.awayArc||[aw0,2*N+2];
     const paint=(i0,i1,pat,side,fb)=>{svChunk(A,r.z0,B,r.z1,i0,i1);if(svOff)return;svAnchor(r,side);svFillPat(pat,svK,svX,svY,ri,tm,fb);g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=1;g.stroke()};
     for(const [a,b] of CH)paint(a,b,H1,a===2*N+1?1:a===4*N+3?-1:0,'#3a3f55');
     if(sp.org&&svOwn(sp))paint(4*N+3,4*N+6,svTint(svCrowd(0,sp,'org'),dark),0,'#3a3f55');
     if(mxHalf()){paint(N+1,2*N+1,svTint(vis,dark),0,'#2b3f70');paint(2*N+1,2*N+2,svTint(vis,dark),1,'#2b3f70')}else paint(aw[0],aw[1],svTint(vis,dark),0,'#2b3f70');   // setor visitante
   }
+  if(sp.camp)svCampMosaico(sp,rows,tm);
   // muro frontal
   const r0=rows[0],W0=svRing(rows,sp,r0.d0);
   for(const [a,b] of CH){svChunk(W0,0,W0,r0.z0,a,b);g.fillStyle=sp.wall;g.fill()}
@@ -3023,8 +3188,8 @@ const svZAt=(rows,d)=>{for(const r of rows){if(d<=r.d1){const t=r.d1>r.d0?(d-r.d
 let svCrestImg=null,svCrestCvv=null;
 function svCrestCv(){
   if(svCrestCvv)return svCrestCvv;
-  if(!svCrestImg){svCrestImg=new Image();svCrestImg.src='escudos/brazil/corinthians.svg'}
-  if(svCrestImg.complete&&(svCrestImg.naturalWidth>0||svCrestImg.width>0)){
+  if(!svCrestImg){svCrestImg=new Image();svCrestImg.onload=()=>{svCrestImg.ok=true};svCrestImg.src='escudos/brazil/corinthians.svg'}
+  if(svCrestImg.complete&&(svCrestImg.ok||svCrestImg.naturalWidth>0||svCrestImg.width>0)){
     try{
       const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
       const iw=svCrestImg.naturalWidth||svCrestImg.width||256,ih=svCrestImg.naturalHeight||svCrestImg.height||256,k=Math.min(256/iw,256/ih);
@@ -3034,32 +3199,108 @@ function svCrestCv(){
   return null;
 }
 // painel quadrado (preto/cinza) com o escudo, em fatias para formar uma leve curva
-function svCrestPanel(WP,Lh,Hh,tc,vc,ux,uy){
-  const s=Math.min(Lh*.30,Hh*.80),ht=s/Lh/2,hv=s/Hh/2,A=WP(tc,vc),N=6;
-  let nx=-uy,ny=ux;const fx=W/2-A[0],fy=H/2-A[1];if(nx*fx+ny*fy<0){nx=-nx;ny=-ny}   // normal apontando para o campo
-  const bend=s*.14;
-  const pt=(f,vv)=>{const p=WP(tc-ht+2*ht*f,vc-hv+2*hv*vv),sh=-bend*(1-Math.pow(2*f-1,2));return[p[0]+nx*sh,p[1]+ny*sh,p[2]]};
-  for(let i=0;i<N;i++){const f0=i/N,f1=(i+1)/N;svQuad(pt(f0,0),pt(f1,0),pt(f1,1),pt(f0,1));g.fillStyle=i%2?'#181a20':'#1d2027';g.fill()}
-  // moldura cinza
-  g.strokeStyle='#8a909c';g.lineWidth=Math.max(1.2,1.8*svK);
-  for(const vv of[0,1]){g.beginPath();for(let i=0;i<=N;i++){const p=pt(i/N,vv);svP(p[0],p[1],p[2]);i?g.lineTo(svX,svY):g.moveTo(svX,svY)}g.stroke()}
-  for(const f of[0,1]){const a=pt(f,0),b=pt(f,1);g.beginPath();svP(a[0],a[1],a[2]);g.moveTo(svX,svY);svP(b[0],b[1],b[2]);g.lineTo(svX,svY);g.stroke()}
-  const cv=svCrestCv(),m0=.14,m1=.86;
-  if(cv){
-    for(let i=0;i<N;i++){
-      const f0=Math.max(i/N,m0),f1=Math.min((i+1)/N,m1);if(f1<=f0)continue;
-      const TL=pt(f0,m1),TR=pt(f1,m1),BL=pt(f0,m0);
-      svP(TL[0],TL[1],TL[2]);const x0=svX,y0=svY;svP(TR[0],TR[1],TR[2]);const ax=svX-x0,ay=svY-y0;svP(BL[0],BL[1],BL[2]);const bx=svX-x0,by=svY-y0;
-      g.save();g.transform(ax,ay,bx,by,x0,y0);
-      const u0=(f0-m0)/(m1-m0),u1=(f1-m0)/(m1-m0);
-      g.drawImage(cv,u0*256,0,(u1-u0)*256,256,0,0,1,1);g.restore();
-    }
-  }else{ // enquanto o arquivo não carrega (ou se não existir): brasão simples
-    const c=pt(.5,.5);svP(c[0],c[1],c[2]);const x0=svX,y0=svY;
-    svP(c[0]+ux*10,c[1]+uy*10,c[2]);const ax=(svX-x0)/10,ay=(svY-y0)/10;svP(c[0],c[1],c[2]+10);const bx=(x0-svX)/10,by=(y0-svY)/10;
-    g.save();g.transform(ax,ay,bx,by,x0,y0);const R=s*.34;
-    g.fillStyle='#f4f5f7';g.beginPath();g.arc(0,0,R,0,7);g.fill();g.fillStyle='#14161b';g.beginPath();g.arc(0,0,R*.62,0,7);g.fill();g.restore();
+// mural das pontas da leste superior: torcida em preto e branco + escudo (pintado uma vez)
+const svMuralCv={};
+function svMural(){
+  if(svMuralCv.c)return svMuralCv.c;
+  const c=document.createElement('canvas');c.width=320;c.height=200;const x=c.getContext('2d');
+  let s=91;const R=()=>(s=(s*16807)%2147483647)/2147483647;
+  x.fillStyle='#0c0d10';x.fillRect(0,0,320,200);
+  for(let i=0;i<330;i++){const px=R()*320,py=R()*215,r=5+R()*8,q=R(),cor=q<.42?'#e4e5e9':q<.7?'#9a9da5':q<.94?'#3a3d45':'#b3202c';
+    x.fillStyle=cor;x.strokeStyle=cor;x.lineWidth=r*.45;x.lineCap='round';
+    x.beginPath();x.arc(px,py,r*.55,0,7);x.fill();
+    x.beginPath();x.ellipse(px,py+r*1.3,r*.85,r*.8,0,Math.PI,0);x.fill();
+    if(R()<.4){x.beginPath();x.moveTo(px+r*.6,py+r);x.lineTo(px+(R()-.3)*r*4,py-r*1.8);x.stroke()}
+    x.fillStyle='#0c0d10';x.fillRect(px-r*.3,py-r*.1,r*.6,r*.18)}
+  return svMuralCv.c=c;
+}
+// painéis das pontas: começam onde a leste superior termina, em cima da diagonal, de frente para a câmera
+function svAsas(sp,rows,rE){
+  const iv=rows.findIndex(r=>r.t==='v');if(iv<0)return;
+  const v=rows[iv],ex=sp.ext,iw=rows.findIndex(r=>r.t!=='c'),dFl=rows[iw].d0,dE=rE.end.d,zb=v.z0,zt=rows.end.z+14;
+  const pr=(x,y,z)=>{svP(x,y,z);return [svX,svY]};
+  const forma=(pts,c)=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.fillStyle=c;g.fill()};
+  for(const side of [0,1]){
+    const l=side?1:-1,X=x=>side?W-x:x;                                 // l = sentido "para fora" na tela
+    // beirada da leste superior (onde os assentos acabam)
+    const baixo=pr(X(-ex),-v.d0,zb),k=svK,alto=pr(X(-ex),-rows.end.d,rows.end.z),topo=pr(X(-ex),-v.d0,zt);
+    // bloco reto na tela, do lado de fora da beirada, indo até a cobertura
+    const x0=l<0?Math.min(baixo[0],alto[0]):Math.max(baixo[0],alto[0]),yB=baixo[1],
+          d1=pr(X(-ex),-dFl,svZAt(rows,dFl)),d2=pr(X(-dE),-ex,svZAt(rE,dE)),      // beirada de cima da diagonal
+          xe=d2[0],total=(xe-x0)*l,w=total*.9,
+          yT=pr(X(-ex),-rows.end.d,rows.end.z+4)[1],h=yB-yT,x1=x0+l*w,esq=Math.min(x0,x1);
+    if(total<8||Math.min(x0,xe)>VW+20||Math.max(x0,xe)<-20||h<4)continue;
+    const linha=x=>d1[1]+(d2[1]-d1[1])*Math.max(0,Math.min(1,(x-d1[0])/((d2[0]-d1[0])||1)));
+    const F=f=>x0+l*w*f,Y=f=>yT+h*f;                                   // f: 0 = lado dos assentos / topo
+    // base de concreto até o fundo da arquibancadazinha diagonal
+    forma([[x0,yB],[xe,yB],d2,d1],'#b9b8b2');
+    // fundo preto do bloco
+    forma([[x0,yT],[x1,yT],[x1,yB],[x0,yB]],'#101116');
+    // mural da torcida + escudo grande do lado de fora
+    const mx=Math.min(F(.03),F(1)),mw=w*.97,my=Y(.05),mh=h*.50;
+    g.drawImage(svMural(),mx,my,mw,mh);
+    const esc=svCrestCv(),t=mh*.92,cx=F(.68),cy=my+mh/2;
+    g.fillStyle='rgba(10,11,14,.72)';g.beginPath();g.arc(cx,cy,t*.52,0,7);g.fill();
+    if(esc)g.drawImage(esc,cx-t/2,cy-t/2,t,t);
+    else{g.fillStyle='#f4f5f7';g.font='bold '+(t*.3).toFixed(1)+'px Trebuchet MS';g.textAlign='center';g.textBaseline='middle';g.fillText('SCCP',cx,cy)}
+    // camarote aceso e guarda-corpo de vidro
+    g.fillStyle='#2a241c';g.fillRect(mx,Y(.55),mw,h*.11);
+    g.fillStyle='#ffd98a';for(let i=0;i<9;i++)g.fillRect(mx+mw*(i+.25)/9,Y(.575),mw*.05,h*.022);
+    g.fillStyle='rgba(170,200,230,.22)';g.fillRect(mx,Y(.60),mw,h*.06);
+    g.fillStyle='#e9ebf0';g.fillRect(mx,Y(.60),mw,1.3);
+    for(let i=0;i<=10;i++)g.fillRect(mx+mw*i/10,Y(.60),1,h*.06);
+    // marquise com o letreiro e a sombra dela
+    g.fillStyle='#07080a';g.fillRect(esq,Y(.66),w,h*.13);
+    g.fillStyle='#5d6068';g.fillRect(esq,Y(.66),w,1.5);
+    g.fillStyle='#f4f6fa';g.font='bold '+(h*.085).toFixed(1)+'px Trebuchet MS';g.textAlign='center';g.textBaseline='middle';
+    g.fillText('neo química arena',esq+w/2,Y(.727),w*.86);
+    g.fillStyle='#cfcec8';g.fillRect(esq,Y(.79),w,h*.035);
+    // entrada: vão escuro com portas iluminadas
+    g.fillStyle='#050507';g.fillRect(mx,Y(.825),mw,h*.175);
+    g.fillStyle='rgba(255,196,110,.55)';for(let i=1;i<5;i++)g.fillRect(mx+mw*i/5.3,Y(.87),mw*.06,h*.13);
+    // parede branca inclinada por fora: fina em cima, larga embaixo
+    forma([[x1,yT],[x1+l*total*.03,yT],[xe,d2[1]],[x1,linha(x1)]],'#dedcd6');
+    forma([[x1,yT],[x1+l*total*.03,yT],[xe,d2[1]],[xe-l*total*.06,linha(xe-l*total*.06)]],'#f8f7f3');
+    // escada preta dentada entre o bloco e os assentos de cima
+    forma([baixo,alto,[x0,yT],[x0,yB]],'#101116');
+    g.fillStyle='#4a4d55';
+    for(let i=1;i<12;i++){const f=i/12,px=baixo[0]+(alto[0]-baixo[0])*f,py=baixo[1]+(alto[1]-baixo[1])*f;g.fillRect(px+(l<0?-6*k:0),py,6*k,2.5*k)}
   }
+  svFaixaNQA(rows,ex);
+}
+// letras largas e quadradas da faixa (grade 4 x 5), como na Arena
+const SV_GLIFOS={T:['0,0 4,0','2,0 2,5'],I:['2,0 2,5'],M:['0,5 0,0 4,0 4,5','2,0 2,3'],E:['4,0 0,0 0,5 4,5','0,2.5 3,2.5'],
+  D:['0,0 3,0 4,1 4,4 3,5 0,5 0,0'],O:['0,0 4,0 4,5 0,5 0,0 1,0'],P:['0,5 0,0 4,0 4,2.7 0,2.7'],V:['0,0 0,3 2,5 4,3 4,0'],
+  J:['4,0 4,5 0,5 0,3.3'],G:['4,0 0,0 0,5 4,5 4,2.6 2.2,2.6'],A:['0,5 0,0 4,0 4,5','0,3 4,3'],R:['0,5 0,0 4,0 4,2.6 0,2.6','2,2.6 4,5'],
+  N:['0,5 0,0 4,5 4,0'],S:['4,0 0,0 0,2.5 4,2.5 4,5 0,5']};
+const svFrases={};
+function svFrase(t){
+  if(svFrases[t])return svFrases[t];
+  const U=12,larg=ch=>ch===' '?3:ch==='I'?1.4:4,gap=3.6;
+  let total=0;for(const ch of t)total+=larg(ch==='Ó'?'O':ch)+gap;total-=gap;
+  const c=document.createElement('canvas');c.width=Math.ceil(total*U+U*2);c.height=Math.round(U*6.8);const x=c.getContext('2d');
+  x.strokeStyle='#f4f6fa';x.fillStyle='#f4f6fa';x.lineWidth=U*1.15;x.lineCap='square';x.lineJoin='miter';
+  let px=U;const oy=U*1.35;
+  for(const ch of t){const g_=ch==='Ó'?'O':ch,dx=g_==='I'?-1.3*U:0;
+    for(const tr of SV_GLIFOS[g_]||[]){x.beginPath();tr.split(' ').forEach((p,i)=>{const [a,b]=p.split(',').map(Number);i?x.lineTo(px+dx+a*U,oy+b*U):x.moveTo(px+dx+a*U,oy+b*U)});x.stroke()}
+    if(ch==='Ó')x.fillRect(px+1.8*U,0,U*1.3,U*.8);
+    px+=(larg(g_)+gap)*U}
+  return svFrases[t]=c;
+}
+function svFaixaNQA(rows,ex){
+  const zf=rows.end.z,y=-rows.end.d+9,z0=zf-18,z1=zf+4;
+  svQuad([-ex,y,z0],[W+ex,y,z0],[W+ex,y,z1],[-ex,y,z1]);g.fillStyle='#0b0c10';g.fill();
+  const img=(cv,u0,u1,a,b)=>{svP(u0,y,b);const x0=svX,y0=svY;svP(u1,y,b);const xf=svX;svP(u0,y,a);
+    if(xf<-10||x0>VW+10)return;g.drawImage(cv,x0,y0,xf-x0,svY-y0)};
+  const esc=svCrestCv(),simbolo=u=>{
+    if(esc)img(esc,u-11,u+11,z0+1,z1-1);
+    else{svP(u,y,(z0+z1)/2);g.strokeStyle='#f4f6fa';g.lineWidth=1.4*svK;g.beginPath();g.arc(svX,svY,6*svK,0,7);g.stroke()}};
+  for(const [t,u] of [['TIME DO POVO',W*.27],['JOGAI POR NÓS',W*.73]]){
+    const cv=svFrase(t),m=(z1-z0)*SV.sn*cv.width/cv.height*1.12/2;     // largura proporcional à altura (letra não estica)
+    img(cv,u-m,u+m,z0,z1);simbolo(u-m-26);simbolo(u+m+26)}
+  // cabine no meio da faixa
+  svQuad([W/2-70,y+1,z0],[W/2+70,y+1,z0],[W/2+70,y+1,z1],[W/2-70,y+1,z1]);g.fillStyle='#c9cbd1';g.fill();
+  svQuad([W/2-62,y+2,z0+3],[W/2+62,y+2,z0+3],[W/2+62,y+2,z1-3],[W/2-62,y+2,z1-3]);g.fillStyle='#14161d';g.fill();
 }
 // cantos do estádio: (1) arquibancada de assentos na DIAGONAL, fechando o anel inferior entre o fundo e a lateral;
 // (2) por cima, a laje de concreto do anel superior (borda de cima inclinada) com painel da torcida e placa do estádio
@@ -3072,24 +3313,6 @@ function svCorners(sp,rows,rE,tm){
     {// canto totalmente fora da tela? então nem desenha
       let mn=1e9,mx=-1e9;for(const [px,py,pz] of [[X(-ex),-ex,0],[X(-ex),-dFl,0],[X(-dE),-ex,0],[X(-ex),-dFl,rows.end.z+14],[X(-dE),-ex,rE.end.z+46]]){svP(px,py,pz);if(svX<mn)mn=svX;if(svX>mx)mx=svX}
       if(mx<-30||mn>VW+30)continue}
-    // ---- laje de concreto (sobre o fundo da arquibancada diagonal) ----
-    const H1=[X(-ex),-dFl],H2=[X(-dE),-ex],zb1=svZAt(rows,dFl),zb2=svZAt(rE,dE),zt1=rows.end.z+14,zt2=rE.end.z+46;
-    const WP=(t,v)=>{const zb=lerp(zb1,zb2,t);return [lerp(H1[0],H2[0],t),lerp(H1[1],H2[1],t),zb+v*(lerp(zt1,zt2,t)-zb)]};
-    svP(...WP(0,1));const yT=svY;svP(...WP(0,0));const yB=svY;
-    const lg=svGrad(yT,yB);lg.addColorStop(0,'#aaa79c');lg.addColorStop(1,'#66645c');
-    svQuad(WP(0,0),WP(1,0),WP(1,1),WP(0,1));g.fillStyle=lg;g.fill();
-    g.strokeStyle='rgba(30,30,28,.22)';g.lineWidth=1;g.beginPath();
-    for(let t=.08;t<1;t+=.1){const a=WP(t,0),b=WP(t,1);svP(a[0],a[1],a[2]);g.moveTo(svX,svY);svP(b[0],b[1],b[2]);g.lineTo(svX,svY)}
-    g.stroke();
-    {const a=WP(0,1),b=WP(1,1);svP(a[0],a[1],a[2]);g.strokeStyle='#dad7cb';g.lineWidth=Math.max(1.5,2.2*svK);g.beginPath();g.moveTo(svX,svY);svP(b[0],b[1],b[2]);g.lineTo(svX,svY);g.stroke()}
-    // direção de leitura do texto (vista do campo)
-    let ux=side?H2[0]-H1[0]:H1[0]-H2[0],uy=side?H2[1]-H1[1]:H1[1]-H2[1];const ul=Math.hypot(ux,uy);ux/=ul;uy/=ul;
-    const Lh=Math.hypot(H2[0]-H1[0],H2[1]-H1[1]),Hh=(zt1+zt2)/2-(zb1+zb2)/2;
-    // estrutura quadrada preta/cinza com o escudo do Corinthians, levemente curvada para o lado do campo (fim do anel superior)
-    svCrestPanel(WP,Lh,Hh,.24,.56,ux,uy);
-    // letreiro do estádio puxado para o lado de dentro da laje (longe do painel)
-    svQuad(WP(.60,.20),WP(.96,.20),WP(.96,.34),WP(.60,.34));g.fillStyle='#0f1116';g.fill();
-    {const m=WP(.78,.27);svPlaneText('neo química arena',m,ux,uy,0,0,0,1,5.5,Lh*.30,'#eef0f4',null)}
     // ---- arquibancada diagonal (anel inferior) ----
     const shade=sp.crowd.dark+.08;
     for(let j=N-1;j>=0;j--){
@@ -4162,11 +4385,12 @@ function svScene(){
   else if(sp.boca)svBombonera(sp,tm,rows,rE);
   else if(sp.vila)svVila(sp,tm);
   else if(sp.centenario){svCeFosso(sp,rows);svCentenario(sp,rows,tm)}
-  else if(sp.round){if(sp.monu)svMonuFora(sp,rows);svStandRound(sp,rows,tm);if(sp.roof)svRoofRound(sp,rows);else svRimRound(sp,rows)}
+  else if(sp.round){if(sp.monu)svMonuFora(sp,rows);svStandRound(sp,rows,tm);if(sp.camp)svCampNou(sp,rows,tm);else if(sp.roof)svRoofRound(sp,rows);else svRimRound(sp,rows)}
   else{
   const AW=mxHalf()?{far:{from:.5},r:{from:0}}:sp.away;
   svStand('f',W,tm,sp,rows,AW?(AW.far||null):{from:.87});svDetails('f',W,sp,rows);
-  if(sp.roof)svRoof('f',W,sp,rows);else svRim('f',W,sp,rows);
+  if(sp.roof)svRoof('f',W,sp.cornerWalls?Object.assign({},sp,{ext:rE.end.d+4}):sp,rows);else svRim('f',W,sp,rows);
+  if(sp.cornerWalls)svAsas(sp,rows,rE);
   if(sp.ends){
     // laterais sem teto (ex.: NQA): só uma borda baixa
     const spE=sp.endsRoof===false?(C.spE||(C.spE=Object.assign({},sp,{roof:null,masts:null,rimH:sp.endRimH||12,rimColor:sp.endRimColor||'#23262e',rimTop:sp.endRimTop||'#3b3f4a'}))):sp;
