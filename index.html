@@ -1701,6 +1701,8 @@ function dominar(best){
   }
   if(!isH(best))best.dg=Math.max(best.dg,(best.team==='r'?LV[lvl]:LV[0]).hold);
 }
+// chute do próprio time atravessa os companheiros, menos o jogador que você está comandando para receber
+const passaDireto=p=>ball.shot===p.team&&!ball.target&&!(isH(p)&&(p.man||Math.hypot(ball.vx,ball.vy)<8));
 function ballHit(all){
   for(const p of all){
     if(p===ball.lockP&&ball.free>0)continue;
@@ -1709,7 +1711,7 @@ function ballHit(all){
     if(d>=rr)continue;
     if(p.role==='g')registerKeeperTouch(p);
     else{
-      if(ball.shot===p.team&&!ball.target)continue;
+      if(passaDireto(p))continue;
       // domina no contato se a bola não vier rápida demais (quem recebe o passe domina mais fácil)
       const lim=ball.target===p?12:(ball.lockP&&ball.lockP.team===p.team?11:7.5);
       if(p.stun<=0&&Math.hypot(ball.vx-p.vx,ball.vy-p.vy)<lim){dominar(p);return}
@@ -2562,7 +2564,7 @@ function step(){
     if(sp<6.5){
       let best=null,bd=18;
       for(const p of all){
-        if(p.role==='g'||(p===ball.lockP&&ball.free>0)||(ball.shot===p.team&&!ball.target))continue;
+        if(p.role==='g'||(p===ball.lockP&&ball.free>0)||passaDireto(p))continue;
         const d=dist(p,ball);if(d<bd){bd=d;best=p}
       }
       if(best)dominar(best);
@@ -2585,7 +2587,7 @@ function step(){
       const v=Math.hypot(ball.vx,ball.vy);
       if(v<4||(ball.shot==='b'?ball.vx<=0:ball.vx>=0))ball.shot=null;
       else for(const p of all){
-        if(p.team!==ball.shot||p.role==='g'||p===ball.lockP)continue;
+        if(p.team!==ball.shot||p.role==='g'||p===ball.lockP||isH(p))continue; // nunca empurra quem você controla
         const dx=p.x-ball.x,dy=p.y-ball.y,fr=(dx*ball.vx+dy*ball.vy)/v,lado=(dy*ball.vx-dx*ball.vy)/v;
         if(fr>0&&fr<170&&Math.abs(lado)<28){const k=(lado<0?-1:1)*1.1/v;p.vx-=ball.vy*k;p.vy+=ball.vx*k}
       }
@@ -9370,7 +9372,8 @@ function pickCtrl(arr,cur,team,sw){
 function humanCtl(me,I,S){
   if(S.nd>0)S.nd--;
   if(I.aim){me.fa=Math.atan2(I.aim.y-me.y,I.aim.x-me.x);me.aimed=true}
-  if(I.ix||I.iy)move(me,I.ix,I.iy,(S.charging?2.3:3.1)*plQ(me));
+  me.man=!!(I.ix||I.iy);
+  if(me.man)move(me,I.ix,I.iy,(S.charging?2.3:3.1)*plQ(me));
   if(I.kd){
     if(!S.lock){
       S.charging=true;S.nd=75;S.charge=Math.min(1,S.charge+1/50);
